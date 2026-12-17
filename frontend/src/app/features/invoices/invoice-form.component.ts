@@ -261,8 +261,8 @@ interface Recommendation {
       </fieldset>
 
       <app-form-actions [submitLabel]="t().invoices.saveDraft" [busy]="busy()" (cancelled)="cancelled.emit()">
-        <span class="tooltip-left" [class.tooltip]="!!issueBlockedReason()" [attr.data-tip]="issueBlockedReason()">
-          <button type="button" class="btn btn-outline" (click)="submitAndIssue()"
+        <span class="sm:tooltip-left" [class.tooltip]="!!issueBlockedReason()" [attr.data-tip]="issueBlockedReason()">
+          <button type="button" class="btn btn-outline w-full sm:w-auto" (click)="submitAndIssue()"
             [disabled]="busy() || !!issueBlockedReason()">
             {{ model().paymentMethod === 'cash' ? t().invoices.payAndPrint : t().invoices.issueAndPrint }}
           </button>
