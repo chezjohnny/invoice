@@ -322,6 +322,11 @@ A café orders by quantity: it gets a price, and part of the order is given away
   removes the gift; that of the article sold also removes its free lines. The
   PDF prints it on a line of its own, "Pinot Noir (free)" ("(offert)" in
   French), at 0.00: the total leaves it out.
+- To give away an article that is not sold on the invoice (a bottle to discover,
+  for example), pick it in *Offer an article for free…*, next to *Add an
+  article…*: it gets a *Free* line of its own, at 1, and one more each time it is
+  picked again. When the article is sold on the invoice too, its free line goes
+  right below it, as with the gift icon.
 - To change the order of the lines, drag a line by its handle (on the left); its
   free lines right below it follow: the gift stays under its article, on the
   invoice as on the PDF. With the keyboard, the ↑ ↓ arrows on the handle do the

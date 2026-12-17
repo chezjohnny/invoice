@@ -39,18 +39,25 @@ describe('InvoiceFormComponent article picker', () => {
     await fixture.whenStable();
   });
 
-  const picker = () => fixture.nativeElement.querySelector('[role="combobox"]') as HTMLInputElement;
+  const pickers = () => fixture.nativeElement.querySelectorAll('[role="combobox"]') as NodeListOf<HTMLInputElement>;
+  const picker = () => pickers()[0];
+  const giftPicker = () => pickers()[1];
 
-  async function type(text: string): Promise<void> {
-    picker().dispatchEvent(new Event('focus'));
-    picker().value = text;
-    picker().dispatchEvent(new Event('input'));
+  async function type(text: string, box = picker()): Promise<void> {
+    box.dispatchEvent(new Event('focus'));
+    box.value = text;
+    box.dispatchEvent(new Event('input'));
     await fixture.whenStable();
   }
 
-  async function press(key: string): Promise<void> {
-    picker().dispatchEvent(new KeyboardEvent('keydown', { key }));
+  async function press(key: string, box = picker()): Promise<void> {
+    box.dispatchEvent(new KeyboardEvent('keydown', { key }));
     await fixture.whenStable();
+  }
+
+  async function offer(text: string): Promise<void> {
+    await type(text, giftPicker());
+    await press('Enter', giftPicker());
   }
 
   async function save(): Promise<InvoiceCreate> {
@@ -149,6 +156,40 @@ describe('InvoiceFormComponent article picker', () => {
     await fixture.whenStable();
     expect(gift().getAttribute('aria-pressed')).toBe('false');
     expect((await save()).lines.map((l) => [l.quantity, l.offered])).toEqual([[13, false]]);
+  });
+
+  it('offers an article that is not sold on the invoice, on a line of its own', async () => {
+    await type('pinot');
+    await press('Enter');
+    await offer('chass');
+    await offer('chass'); // picked again: one more given away
+    expect((await save()).lines).toEqual([
+      { articleId: 'a1', descriptionSnapshot: 'Pinot Noir', quantity: 1, unitPriceSnapshot: 20, vatRateSnapshot: 0.081, offered: false },
+      { articleId: 'a2', descriptionSnapshot: 'Chasselas', quantity: 2, unitPriceSnapshot: 0, vatRateSnapshot: null, offered: true },
+    ]);
+
+    // It moves and goes on its own.
+    const element = fixture.nativeElement as HTMLElement;
+    const handles = element.querySelectorAll<HTMLButtonElement>('[cdkDragHandle]');
+    expect(handles.length).toBe(2);
+    handles[1].dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp' }));
+    await fixture.whenStable();
+    expect((await save()).lines.map((l) => l.articleId)).toEqual(['a2', 'a1']);
+    element.querySelector<HTMLButtonElement>('button.text-error')!.click();
+    await fixture.whenStable();
+    expect((await save()).lines.map((l) => l.articleId)).toEqual(['a1']);
+  });
+
+  it('keeps a gift under its article, whichever of the two is picked first', async () => {
+    await offer('pinot');
+    await type('chass');
+    await press('Enter');
+    await type('pinot'); // sold after being offered
+    await press('Enter');
+    await offer('chass'); // offered after being sold
+    expect((await save()).lines.map((l) => [l.articleId, l.offered])).toEqual([
+      ['a1', false], ['a1', true], ['a2', false], ['a2', true],
+    ]);
   });
 
   it('removes a sold line with its offered lines, an offered line alone', async () => {

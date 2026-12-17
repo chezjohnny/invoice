@@ -59,6 +59,21 @@ def test_issuing_gives_the_offered_articles_away_as_a_promotion(
 
 
 @pytest.mark.usefixtures("complete_profile")
+def test_an_article_can_be_offered_without_being_sold(
+    client: TestClient, auth_headers: dict[str, str], article_id: str, make_invoice: MakeInvoice
+):
+    _, gift = _lines(article_id, offered=2)
+    invoice = make_invoice("issue", lines=[gift])
+
+    article = _article(client, auth_headers, article_id)
+    assert article["stock_quantity"] == 8
+    assert article["sold_quantity"] == 0
+    assert article["withdrawn_quantity"] == 2
+    pdf = client.get(f"/invoices/{invoice['id']}/pdf", headers=auth_headers)
+    assert r"(Pinot Noir \(offert\))" in _pdf_text(pdf.content)
+
+
+@pytest.mark.usefixtures("complete_profile")
 def test_cancelling_takes_the_withdrawal_back(
     client: TestClient, auth_headers: dict[str, str], article_id: str, make_invoice: MakeInvoice
 ):

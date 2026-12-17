@@ -91,9 +91,13 @@ interface Recommendation {
         <div>
           <span class="fieldset-label font-semibold mb-2">{{ t().invoices.linesLabel }}</span>
 
-          <!-- Always at hand: each article picked is added (or its quantity raised) -->
-          <app-article-picker class="mb-3" autofocus [articles]="articles()"
-            [placeholder]="t().invoices.addArticle" (picked)="addArticle($event)" />
+          <!-- Always at hand: each article picked is added, sold or given away (or its quantity raised) -->
+          <div class="flex flex-col sm:flex-row gap-2 mb-3">
+            <app-article-picker class="sm:flex-1" autofocus [articles]="articles()"
+              [placeholder]="t().invoices.addArticle" (picked)="addArticle($event)" />
+            <app-article-picker class="sm:flex-1" [articles]="articles()"
+              [placeholder]="t().invoices.offerArticle" (picked)="offerArticle($event)" />
+          </div>
 
           @if (model().lines.length > 0) {
             <div>
@@ -108,7 +112,8 @@ interface Recommendation {
                 <span></span>
               </div>
               <!-- A block per sold (or free-text) line, with the offered lines of its
-                   article right below it: dragged by its handle, they move together -->
+                   article right below it: dragged by its handle, they move together.
+                   An article only given away is a block of its own -->
               <div cdkDropList cdkDropListLockAxis="y" (cdkDropListDropped)="moveBlock($event.previousIndex, $event.currentIndex)">
                 @for (block of blocks(); track model().lines[block[0]]; let b = $index) {
                   <div cdkDrag class="rounded-box bg-base-100">
@@ -416,7 +421,8 @@ export class InvoiceFormComponent {
 
   /**
    * The lines as they move: one sold (or free-text) line and the offered lines of
-   * its article right below it, so that a gift stays under what it comes with.
+   * its article right below it, so that a gift stays under what it comes with. The
+   * gift of an article not sold here moves on its own.
    */
   protected readonly blocks = computed(() => {
     const blocks: number[][] = [];
@@ -446,27 +452,55 @@ export class InvoiceFormComponent {
   }
 
   private pushLine(line: LineModel): void {
-    this.model.update((m) => ({ ...m, lines: [...m.lines, line] }));
+    this.insertLine(this.model().lines.length, line);
   }
 
-  /** Adds the article, or one more of it when it is already on the invoice. */
+  private insertLine(index: number, line: LineModel): void {
+    this.model.update((m) => ({ ...m, lines: [...m.lines.slice(0, index), line, ...m.lines.slice(index)] }));
+  }
+
+  private raiseQuantity(raised: (line: LineModel) => boolean): void {
+    this.model.update((m) => ({
+      ...m,
+      lines: m.lines.map((l) => (raised(l) ? { ...l, quantity: Number.isInteger(l.quantity) ? l.quantity! + 1 : 1 } : l)),
+    }));
+  }
+
+  /**
+   * Adds the article, or one more of it when it is already sold on the invoice;
+   * above its gift when it was only given away so far.
+   */
   protected addArticle(article: Article): void {
+    const { lines } = this.model();
     const sold = (l: LineModel) => l.articleId === article.id && !l.offered;
-    if (this.model().lines.some(sold)) {
-      this.model.update((m) => ({
-        ...m,
-        lines: m.lines.map((l) => (sold(l) ? { ...l, quantity: Number.isInteger(l.quantity) ? l.quantity! + 1 : 1 } : l)),
-      }));
-    } else {
-      this.pushLine({
-        articleId: article.id,
-        descriptionSnapshot: article.name,
-        quantity: 1,
-        unitPriceSnapshot: article.unitPrice,
-        vatPercent: percentOf(article.vatRateOverride ?? this.defaultVatRate()),
-        offered: false,
-      });
+    if (lines.some(sold)) {
+      this.raiseQuantity(sold);
+      return;
     }
+    const gift = lines.findIndex((l) => l.articleId === article.id);
+    this.insertLine(gift === -1 ? lines.length : gift, {
+      articleId: article.id,
+      descriptionSnapshot: article.name,
+      quantity: 1,
+      unitPriceSnapshot: article.unitPrice,
+      vatPercent: percentOf(article.vatRateOverride ?? this.defaultVatRate()),
+      offered: false,
+    });
+  }
+
+  /**
+   * Gives the article away, or one more of it when it already is: below its sold
+   * line when there is one, else on a line of its own.
+   */
+  protected offerArticle(article: Article): void {
+    const { lines } = this.model();
+    const gift = (l: LineModel) => l.articleId === article.id && l.offered;
+    if (lines.some(gift)) {
+      this.raiseQuantity(gift);
+      return;
+    }
+    const sold = lines.findIndex((l) => l.articleId === article.id);
+    this.insertLine(sold === -1 ? lines.length : sold + 1, this.giftLine(article.id, article.name));
   }
 
   /**
@@ -476,25 +510,18 @@ export class InvoiceFormComponent {
    */
   protected toggleOffer(index: number): void {
     const carried = this.blocks().find((block) => block[0] === index)?.slice(1) ?? [];
-    this.model.update((m) => {
-      if (carried.length > 0) {
-        return { ...m, lines: m.lines.filter((_, i) => !carried.includes(i)) };
-      }
-      const sold = m.lines[index];
-      const lines = [...m.lines];
-      // A new object, not a spread of the sold line: Signal Forms keys each array
-      // item by a symbol stored on it, which a spread would copy, binding both
-      // lines to the same fields.
-      lines.splice(index + 1, 0, {
-        articleId: sold.articleId,
-        descriptionSnapshot: sold.descriptionSnapshot,
-        quantity: 1,
-        unitPriceSnapshot: 0,
-        vatPercent: null,
-        offered: true,
-      });
-      return { ...m, lines };
-    });
+    if (carried.length > 0) {
+      this.model.update((m) => ({ ...m, lines: m.lines.filter((_, i) => !carried.includes(i)) }));
+      return;
+    }
+    const sold = this.model().lines[index];
+    this.insertLine(index + 1, this.giftLine(sold.articleId, sold.descriptionSnapshot));
+  }
+
+  // Never a spread of the sold line: Signal Forms keys each array item by a symbol
+  // stored on it, which a spread would copy, binding both lines to the same fields.
+  private giftLine(articleId: string | null, descriptionSnapshot: string): LineModel {
+    return { articleId, descriptionSnapshot, quantity: 1, unitPriceSnapshot: 0, vatPercent: null, offered: true };
   }
 
   /** The article's stock when this invoice asks for more of it, sold and offered; else null. */

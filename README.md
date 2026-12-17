@@ -12,8 +12,8 @@ and a bilingual (EN/FR) interface. One admin user per tenant.
 - **Invoice editor** — articles picked by name; per-line price for quantity deals;
   offered (free) article lines, printed at 0.00 and recorded on issue as
   promotion stock withdrawals rather than sales; lines reordered by drag and
-  drop, a gift staying under its article. Prices are typed with a comma or a
-  point; amounts show the Swiss way (`CHF 1’250.50`).
+  drop, a gift staying under its article when that one is sold too. Prices are
+  typed with a comma or a point; amounts show the Swiss way (`CHF 1’250.50`).
 - **Swiss QR-bill** — PDF with the payment part and receipt of the SIX
   Implementation Guidelines v2.3 (structured addresses), optional TWINT block.
 - **Articles & customers** — create, edit, archive and restore; customers as persons or companies,
