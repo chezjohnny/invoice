@@ -101,11 +101,10 @@ interface Recommendation {
 
           @if (model().lines.length > 0) {
             <div>
-              <!-- Column headers -->
-              <div class="grid items-end gap-x-2 px-0.5 mb-1 text-xs text-base-content/50"
-                   style="grid-template-columns: 1.25rem minmax(0,1fr) 3.5rem 5.5rem 3.5rem 1.75rem">
+              <!-- Column headers. On a phone, a line takes two rows: its article, then its numbers -->
+              <div class="grid grid-cols-[1.25rem_repeat(3,minmax(0,1fr))_1.75rem] sm:grid-cols-[1.25rem_minmax(0,1fr)_3.5rem_5.5rem_3.5rem_1.75rem] items-end gap-x-2 px-0.5 mb-1 text-xs text-base-content/50">
                 <span></span>
-                <span>{{ t().invoices.articleLabel }}</span>
+                <span class="hidden sm:block">{{ t().invoices.articleLabel }}</span>
                 <span>{{ t().invoices.qtyLabel }}</span>
                 <span>{{ t().invoices.priceLabel }}</span>
                 <span>{{ t().invoices.vatLabel }}</span>
@@ -120,8 +119,7 @@ interface Recommendation {
                     @for (i of block; track model().lines[i]) {
                       @let line = invoiceForm.lines[i];
                       @let short = shortStock(line().value());
-                      <div class="grid items-center gap-x-2 px-0.5 mb-1"
-                           style="grid-template-columns: 1.25rem minmax(0,1fr) 3.5rem 5.5rem 3.5rem 1.75rem">
+                      <div class="grid grid-cols-[1.25rem_repeat(3,minmax(0,1fr))_1.75rem] sm:grid-cols-[1.25rem_minmax(0,1fr)_3.5rem_5.5rem_3.5rem_1.75rem] items-center gap-x-2 gap-y-1 px-0.5 mb-3 sm:mb-1">
                         <div class="flex justify-center">
                           @if (i === block[0]) {
                             <button type="button" cdkDragHandle
@@ -134,7 +132,7 @@ interface Recommendation {
                           }
                         </div>
                         <!-- An article line shows its article; a free-text line is typed -->
-                        <div class="min-w-0">
+                        <div class="min-w-0 col-span-3 sm:col-span-1">
                           @if (line.offered().value()) {
                             <div class="input input-sm input-secondary w-full">
                               <span class="badge badge-xs badge-secondary shrink-0">{{ t().invoices.offered }}</span>
@@ -179,7 +177,7 @@ interface Recommendation {
                           }
                         </div>
                         <!-- Qty -->
-                        <input class="input input-sm w-full" type="number" step="1" [attr.aria-label]="t().invoices.qtyLabel"
+                        <input class="input input-sm w-full col-start-2 sm:col-start-auto" type="number" step="1" [attr.aria-label]="t().invoices.qtyLabel"
                           [attr.aria-invalid]="showsError(line.quantity)"
                           [formField]="line.quantity" />
                         @if (line.offered().value()) {
@@ -197,7 +195,7 @@ interface Recommendation {
                             [formField]="line.vatPercent" />
                         }
                         <!-- Delete -->
-                        <div class="flex items-center justify-end gap-0.5">
+                        <div class="flex items-center justify-end gap-0.5 col-start-5 row-start-1 sm:col-start-auto sm:row-start-auto">
                           <button type="button" class="btn btn-ghost btn-xs text-error px-1"
                             (click)="removeLine(i)">✕</button>
                         </div>
