@@ -362,6 +362,8 @@ export class InvoiceFormComponent {
     const recent = this.recentInvoices.hasValue() ? this.recentInvoices.value() : [];
     for (const inv of recent) {
       for (const line of inv.lines) {
+        // What was bought: an offered line was given away, not ordered.
+        if (line.offered) continue;
         const name = searchKey(line.descriptionSnapshot);
         const article = (line.articleId ? byId.get(line.articleId) : byName.get(name)) ?? null;
         const archived =

@@ -272,11 +272,11 @@ describe('InvoiceFormComponent article picker', () => {
 });
 
 describe('InvoiceFormComponent suggestions', () => {
-  function line(articleId: string | null, descriptionSnapshot: string): InvoiceLine {
-    return { id: descriptionSnapshot, articleId, descriptionSnapshot, quantity: 1, unitPriceSnapshot: 12, vatRateSnapshot: null, offered: false };
+  function line(articleId: string | null, descriptionSnapshot: string, offered = false): InvoiceLine {
+    return { id: descriptionSnapshot, articleId, descriptionSnapshot, quantity: 1, unitPriceSnapshot: 12, vatRateSnapshot: null, offered };
   }
 
-  it('greys out archived articles, linked or only named, and offers the active ones', async () => {
+  it('greys out archived articles, linked or only named, offers the active ones, never a gift', async () => {
     const recent: Invoice = {
       id: 'i1', customerId: 'c1', customerName: '', invoiceNumber: '2601011', status: 'paid',
       issueDate: null, dueDate: null, paidAt: null, discountPercent: 0, notes: '', paymentMethod: null,
@@ -286,6 +286,7 @@ describe('InvoiceFormComponent suggestions', () => {
         line(null, 'Fendant 2018'), // named after an archived article
         line(null, 'pinot noir'), // named after an active article
         line(null, 'Livraison'), // plain free text
+        line('a2', 'Chasselas', true), // given away, not bought
       ],
     };
     TestBed.configureTestingModule({
@@ -297,7 +298,7 @@ describe('InvoiceFormComponent suggestions', () => {
     });
     const fixture = TestBed.createComponent(InvoiceFormComponent);
     fixture.componentRef.setInput('customer', CUSTOMER);
-    fixture.componentRef.setInput('articles', [article('a1', 'Pinot Noir')]);
+    fixture.componentRef.setInput('articles', [article('a1', 'Pinot Noir'), article('a2', 'Chasselas')]);
     fixture.componentRef.setInput('archivedArticles', [article('old', 'Gamaret 2019'), article('a9', 'Fendant 2018')]);
     await fixture.whenStable();
 
