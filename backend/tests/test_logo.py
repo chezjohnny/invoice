@@ -50,9 +50,10 @@ def test_a_large_photo_is_stored_as_a_smaller_png(client: TestClient, auth_heade
     [
         (b"not an image", "image/png"),
         (_image((10, 10), "GIF", "P"), "image/gif"),
+        (_image((10, 10), "TIFF", "I"), "image/tiff"),
         (b"\x89PNG" + b"\0" * (2 * 1024 * 1024), "image/png"),
     ],
-    ids=["unreadable", "GIF", "over 2 MB"],
+    ids=["unreadable", "GIF", "TIFF", "over 2 MB"],
 )
 def test_a_logo_that_is_no_usable_image_is_refused(
     client: TestClient, auth_headers: dict[str, str], data: bytes, content_type: str

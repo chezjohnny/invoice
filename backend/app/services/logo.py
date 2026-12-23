@@ -11,7 +11,8 @@ MAX_SIDE_PX = 800
 # Read from the file's header before decoding: a small file can unpack into a
 # huge image.
 _MAX_PIXELS = 25_000_000
-_FORMATS = {"PNG", "JPEG", "WEBP"}
+# The only parsers that ever read an upload, the header included.
+_FORMATS = ("PNG", "JPEG", "WEBP")
 
 
 class LogoError(ValueError):
@@ -25,9 +26,7 @@ def normalize_logo(data: bytes) -> bytes:
     if len(data) > MAX_UPLOAD_BYTES:
         raise LogoError("The logo is larger than 2 MB")
     try:
-        with Image.open(io.BytesIO(data)) as image:
-            if image.format not in _FORMATS:
-                raise LogoError("The logo must be a PNG, JPEG or WebP image")
+        with Image.open(io.BytesIO(data), formats=_FORMATS) as image:
             if image.width * image.height > _MAX_PIXELS:
                 raise LogoError("The logo has too many pixels")
             # A phone photo stores its rotation apart: apply it.
@@ -38,5 +37,7 @@ def normalize_logo(data: bytes) -> bytes:
             out = io.BytesIO()
             logo.save(out, format="PNG", optimize=True)
             return out.getvalue()
-    except (UnidentifiedImageError, OSError, Image.DecompressionBombError) as exc:
+    except UnidentifiedImageError as exc:
+        raise LogoError("The logo must be a PNG, JPEG or WebP image") from exc
+    except (OSError, Image.DecompressionBombError) as exc:
         raise LogoError("The logo is not a readable image") from exc
