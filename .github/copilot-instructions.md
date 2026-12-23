@@ -114,7 +114,7 @@ invoice/
 
 ### Angular skill
 - `.claude/skills/angular-developer/` is Angular's official agent skill (github.com/angular/skills, copied at 2698acd): reference guides on signals, forms, DI, routing, accessibility, testing, loaded on demand
-- It is general guidance: the conventions above win where they differ (stores, mocks and tests as described here)
+- It is general guidance: the conventions above win where they differ (stores, mocks, tests, `number | null` number fields in forms, and the number and currency pipes in templates, as described here)
 - Update it by copying `angular-developer/` from a fresh clone of github.com/angular/skills over `.claude/skills/angular-developer/`
 
 ## Code quality
