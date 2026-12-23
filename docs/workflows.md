@@ -263,6 +263,7 @@ At the first sign-in, the company profile is empty.
 
 1. Enter the address, the IBAN and, if needed, the TWINT number, the VAT and the
    deadlines.
+2. Add the company's logo, if it has one.
 
 **In the app**
 
@@ -270,6 +271,12 @@ At the first sign-in, the company profile is empty.
 (*Complete it*) and no invoice can be issued. The default VAT rate applies to
 the articles without a rate of their own; empty, the company is not
 VAT-registered. The TWINT number adds a "Pay with TWINT" block to the PDF.
+
+*Settings* → *Identity* → *Logo*: *Choose an image* (PNG, JPEG or WebP, 2 MB at
+most) sends it at once, without the form's *Save*; *Replace* and *Remove* follow.
+The PDF prints it at the top right of every invoice, reminder and receipt, above
+the title, its proportions kept within 50 × 18 mm. A large photo is reduced on
+the way: a logo with a transparent background prints best.
 
 **Gaps**
 

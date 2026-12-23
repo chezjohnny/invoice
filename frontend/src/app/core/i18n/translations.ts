@@ -87,6 +87,10 @@ const EN = {
     invalidTwint: 'Invalid number (a Swiss mobile number is required)',
     invalidTerms: 'Must be between 0 and 365',
     saved: 'Company settings saved.',
+    logoLabel: 'Logo', chooseLogo: 'Choose an image', replaceLogo: 'Replace', removeLogo: 'Remove',
+    logoHint: 'PNG, JPEG or WebP, 2 MB at most: printed at the top right of the invoices',
+    logoSaved: 'Logo saved.', logoRemoved: 'Logo removed.',
+    logoWrongType: 'The logo must be a PNG, JPEG or WebP image.', logoTooLarge: 'The logo weighs more than 2 MB.',
     loadError: 'Your company settings could not be loaded.',
     incompleteBanner: 'Your company profile is incomplete — an address and an IBAN are '
       + 'required before invoices can be issued.',
@@ -226,6 +230,10 @@ const FR: typeof EN = {
     invalidTwint: 'Numéro invalide (un numéro de mobile suisse est requis)',
     invalidTerms: 'Doit être compris entre 0 et 365',
     saved: 'Paramètres de l\'entreprise enregistrés.',
+    logoLabel: 'Logo', chooseLogo: 'Choisir une image', replaceLogo: 'Remplacer', removeLogo: 'Retirer',
+    logoHint: 'PNG, JPEG ou WebP, 2 Mo au plus : imprimé en haut à droite des factures',
+    logoSaved: 'Logo enregistré.', logoRemoved: 'Logo retiré.',
+    logoWrongType: 'Le logo doit être une image PNG, JPEG ou WebP.', logoTooLarge: 'Le logo pèse plus de 2 Mo.',
     loadError: 'Impossible de charger les paramètres de l\'entreprise.',
     incompleteBanner: 'Le profil de votre entreprise est incomplet — une adresse et un IBAN '
       + 'sont requis avant de pouvoir émettre des factures.',

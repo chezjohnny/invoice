@@ -9,7 +9,7 @@ What exists today; the architecture decisions below explain the rules.
 - **Invoices**: `draft → issued → paid → cancelled`, payment method (cash, TWINT, bank transfer) and date, discount, offered (free) article lines, internal notes (never printed); PDF invoice, receipt once paid, payment reminders; Swiss QR-bill (SIX v2.3) and optional TWINT block
 - **Customers** (persons or companies), **articles** (stock, VAT override, yearly/quarterly sales, inventory mode), **stock withdrawals**; CSV exports
 - **Dashboard**: KPIs, overdue invoices with reminders, recent invoices
-- **Settings**: company profile (address, phone, IBAN, TWINT, VAT, payment and reminder terms)
+- **Settings**: company profile (address, phone, IBAN, TWINT, VAT, payment and reminder terms, logo)
 - **UI**: EN/FR, night mode, URL-synced list state (back button, permalinks), new-version detection; every form is a page of its own
 - Day-to-day usage: `docs/workflows.md`
 
@@ -65,6 +65,7 @@ invoice/
 - **QR-bill** follows the SIX Implementation Guidelines v2.3 (`app/services/pdf.py`, slip section): structured addresses (type `S`, the only one accepted since November 2025), street and house number split from `address_line1` (`_street_and_number`); `address_line2` is printed on the invoice (a contact or c/o above the street, a PO box below) but has no place in the QR code nor on the slip, as the guidelines require; slip fonts 11/8/10 pt (receipt 11/6/8), IBAN in groups of 4, black Swiss cross, scissors on the cut lines, corner-marked field when the payer is unknown. Tests compare the QR payload with the `qrbill` library (dev dependency only)
 - **TWINT**: optional `twint_phone` on TenantProfile (Swiss mobile, stored E.164, validated in `app/schemas/tenant.py` and `features/settings/phone.ts`); when set, the PDF prints a "Pay with TWINT" block (amount + invoice number as message). It is not part of `is_complete`
 - **Profile completeness**: `TenantProfile.is_complete` (address + IBAN) is the single source of truth — it gates `POST /invoices/{id}/issue` (422) and drives the shell warning banner
+- **Logo**: `TenantProfile.logo`, a PNG in the database (deferred column), not a file: the nightly backup copies the `.db` files only. `PUT /tenant/profile/logo` takes the image as the request body (PNG, JPEG or WebP, ≤ 2 MB), which `normalize_logo()` (`app/services/logo.py`, Pillow) checks and stores as a PNG of at most 800 px a side; `GET` serves it, `DELETE` removes it; the profile says `has_logo`. The PDF prints it at the top right, over the title: there it costs the lines table only a few mm, as an invoice never runs onto a second page
 - **`PUT /tenant/profile`** replaces the whole profile: a partial payload is rejected (422) instead of being completed with schema defaults, which would silently wipe the omitted fields
 - **Invoice numbers** are `<YYMMDD><sequence>` (`2610051`), digits only and no prefix, the sequence restarting at `1` each day, unpadded; there is no stored counter — issuing takes the day's highest number + 1 (`app/services/invoice_numbers.py`). Short on purpose: the customer types it as the TWINT message. Sorting by number compares the day, then the length.
 - **Mock services**: `IXxxService` token injected in Angular; swap via `environment.useMock`

@@ -127,3 +127,4 @@ class TenantProfileResponse(BaseModel):
     payment_terms_days: int
     reminder_terms_days: int
     is_complete: bool
+    has_logo: bool

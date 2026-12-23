@@ -1,6 +1,9 @@
 import { Component, inject, linkedSignal } from '@angular/core';
+import { rxResource } from '@angular/core/rxjs-interop';
 import { FormField, FormRoot, SchemaPath, form, max, min, required, validate } from '@angular/forms/signals';
 import { I18nService } from '../../core/i18n/i18n.service';
+import { NotificationService } from '../../core/notifications/notification.service';
+import { TENANT_SERVICE } from '../../core/tokens/tenant-service.token';
 import { AutofocusDirective } from '../../shared/autofocus.directive';
 import { DecimalInputDirective } from '../../shared/decimal-input.directive';
 import { FieldErrorComponent } from '../../shared/components/field-error.component';
@@ -8,6 +11,7 @@ import { countryCode, integer, percent, requiredText, showsError } from '../../s
 import { percentOf, rateOf } from '../../shared/percent';
 import { CompanyStore } from './company.store';
 import { isValidQrBillIban, normalizeIban } from './iban';
+import { LOGO_TYPES, logoProblem } from './logo';
 import { isValidPhone, isValidTwintPhone, normalizePhone } from './phone';
 
 interface ProfileModel {
@@ -58,6 +62,28 @@ interface ProfileModel {
               <div>
                 <label class="fieldset-label" for="settings-vat-number">{{ t().settings.vatNumberLabel }}</label>
                 <input id="settings-vat-number" class="input w-full" type="text" [formField]="profileForm.vatNumber" />
+              </div>
+              <!-- Sent or removed at once, apart from the form's Save -->
+              <div>
+                <span class="fieldset-label">{{ t().settings.logoLabel }}</span>
+                <div class="flex flex-wrap items-center gap-3 mt-1">
+                  @if (store.profile()?.hasLogo && logo.hasValue()) {
+                    <img [src]="logo.value()" [alt]="t().settings.logoLabel"
+                      class="h-16 max-w-48 object-contain rounded-box border border-base-300 bg-white p-1" />
+                  }
+                  <label class="btn btn-sm btn-outline focus-within:outline-2 focus-within:outline-offset-2"
+                    [class.btn-disabled]="store.logoSaving()">
+                    @if (store.logoSaving()) { <span class="loading loading-spinner loading-xs"></span> }
+                    {{ store.profile()?.hasLogo ? t().settings.replaceLogo : t().settings.chooseLogo }}
+                    <input type="file" class="sr-only" [accept]="logoTypes" [disabled]="store.logoSaving()"
+                      (change)="pickLogo($event)" />
+                  </label>
+                  @if (store.profile()?.hasLogo) {
+                    <button type="button" class="btn btn-sm btn-ghost text-error" [disabled]="store.logoSaving()"
+                      (click)="store.removeLogo()">{{ t().settings.removeLogo }}</button>
+                  }
+                </div>
+                <p class="fieldset-label mt-1">{{ t().settings.logoHint }}</p>
               </div>
             </div>
           </section>
@@ -169,6 +195,15 @@ export class SettingsComponent {
   protected readonly store = inject(CompanyStore);
   protected readonly t = inject(I18nService).T;
   protected readonly showsError = showsError;
+  protected readonly logoTypes = LOGO_TYPES.join(',');
+  private readonly tenantService = inject(TENANT_SERVICE);
+  private readonly notify = inject(NotificationService);
+
+  // Read again with each new profile: a logo just sent or replaced shows at once.
+  protected readonly logo = rxResource({
+    params: () => (this.store.profile()?.hasLogo ? this.store.profile() : undefined),
+    stream: () => this.tenantService.getLogo(),
+  });
 
   constructor() {
     // Never edit a stale profile: the shell loads it once at sign-in — and this
@@ -231,6 +266,19 @@ export class SettingsComponent {
     min(path, 0, { message });
     max(path, 365, { message });
     integer(path, message);
+  }
+
+  protected pickLogo(event: Event): void {
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0];
+    input.value = ''; // the same file picked again still sends
+    if (!file) return;
+    const problem = logoProblem(file);
+    if (problem) {
+      this.notify.error(problem === 'type' ? this.t().settings.logoWrongType : this.t().settings.logoTooLarge);
+      return;
+    }
+    this.store.uploadLogo(file);
   }
 
   private save(): void {

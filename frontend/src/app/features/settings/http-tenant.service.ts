@@ -1,8 +1,9 @@
 import { Injectable, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
-import { Observable, map } from 'rxjs';
+import { Observable, map, switchMap } from 'rxjs';
 import { ITenantService } from '../../core/tokens/tenant-service.token';
 import { CompanyProfile, CompanyProfileData } from './company.model';
+import { dataUrlOf } from './logo';
 
 interface CompanyProfileDto {
   company_name: string;
@@ -19,9 +20,11 @@ interface CompanyProfileDto {
   payment_terms_days: number;
   reminder_terms_days: number;
   is_complete: boolean;
+  has_logo: boolean;
 }
 
 const PROFILE_URL = '/api/tenant/profile';
+const LOGO_URL = `${PROFILE_URL}/logo`;
 
 @Injectable()
 export class HttpTenantService implements ITenantService {
@@ -33,6 +36,19 @@ export class HttpTenantService implements ITenantService {
 
   updateProfile(data: CompanyProfileData): Observable<CompanyProfile> {
     return this.http.put<CompanyProfileDto>(PROFILE_URL, this.toDto(data)).pipe(map((dto) => this.toProfile(dto)));
+  }
+
+  getLogo(): Observable<string> {
+    return this.http.get(LOGO_URL, { responseType: 'blob' }).pipe(switchMap(dataUrlOf));
+  }
+
+  // The image itself is the body: HttpClient sends it with the file's own type.
+  uploadLogo(image: Blob): Observable<CompanyProfile> {
+    return this.http.put<CompanyProfileDto>(LOGO_URL, image).pipe(map((dto) => this.toProfile(dto)));
+  }
+
+  removeLogo(): Observable<CompanyProfile> {
+    return this.http.delete<CompanyProfileDto>(LOGO_URL).pipe(map((dto) => this.toProfile(dto)));
   }
 
   private toProfile(dto: CompanyProfileDto): CompanyProfile {
@@ -51,6 +67,7 @@ export class HttpTenantService implements ITenantService {
       paymentTermsDays: dto.payment_terms_days,
       reminderTermsDays: dto.reminder_terms_days,
       isComplete: dto.is_complete,
+      hasLogo: dto.has_logo,
     };
   }
 

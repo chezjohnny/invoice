@@ -14,6 +14,8 @@ export interface CompanyProfile {
   /** New deadline a payment reminder gives, counted from its date. */
   reminderTermsDays: number;
   isComplete: boolean;
+  /** Printed at the top right of the invoices; uploaded and removed on its own. */
+  hasLogo: boolean;
 }
 
-export type CompanyProfileData = Omit<CompanyProfile, 'isComplete'>;
+export type CompanyProfileData = Omit<CompanyProfile, 'isComplete' | 'hasLogo'>;

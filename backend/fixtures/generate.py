@@ -484,6 +484,8 @@ def main() -> None:
                 "default_vat_rate": 0.081,
                 "payment_terms_days": 30,
                 "reminder_terms_days": 10,
+                # A made-up logo, next to this file.
+                "logo": "logo.png",
             },
         },
         "articles": [

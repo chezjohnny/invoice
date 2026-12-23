@@ -21,6 +21,7 @@ const INCOMPLETE: CompanyProfile = {
   paymentTermsDays: 30,
   reminderTermsDays: 10,
   isComplete: false,
+  hasLogo: false,
 };
 
 const DATA: CompanyProfileData = {
@@ -65,6 +66,8 @@ describe('CompanyStore', () => {
               };
               return of(profile);
             },
+            uploadLogo: () => (failNext ? throwError(() => new Error('boom')) : of({ ...profile, hasLogo: true })),
+            removeLogo: () => of({ ...profile, hasLogo: false }),
           },
         },
       ],
@@ -97,6 +100,21 @@ describe('CompanyStore', () => {
     store.load();
     store.save(DATA);
     expect(notify.notifications().some((n) => n.kind === 'success')).toBe(true);
+  });
+
+  it('sends and removes the logo apart from the profile, with a message each time', () => {
+    const notify = TestBed.inject(NotificationService);
+    store.load();
+    store.uploadLogo(new Blob(['png'], { type: 'image/png' }));
+    expect(store.profile()?.hasLogo).toBe(true);
+    expect(store.logoSaving()).toBe(false);
+    store.removeLogo();
+    expect(store.profile()?.hasLogo).toBe(false);
+    expect(notify.notifications().map((n) => n.message)).toEqual(['Logo enregistré.', 'Logo retiré.']);
+
+    failNext = true;
+    store.uploadLogo(new Blob(['png'], { type: 'image/png' }));
+    expect(store.logoSaving()).toBe(false);
   });
 
   it('drops the profile on reset so the next tenant starts clean', () => {

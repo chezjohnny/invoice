@@ -25,6 +25,7 @@ from app.models.invoice import (
 from app.models.stock_withdrawal import StockWithdrawal, StockWithdrawalReason
 from app.models.tenant import Tenant, TenantProfile, User
 from app.services.invoices import effective_vat_rate
+from app.services.logo import normalize_logo
 from app.services.tenants import TenantError, create_tenant, set_password
 
 
@@ -32,7 +33,7 @@ def _load_fixtures(path: Path, reset: bool) -> None:
     data = json.loads(path.read_text())
 
     with SessionLocal() as db:
-        created = _load_tenant(db, data["tenant"], reset)
+        created = _load_tenant(db, data["tenant"], reset, path.parent)
         if not created:
             return
 
@@ -74,8 +75,9 @@ def _set_password(email: str, sign_out: bool) -> None:
         db.commit()
 
 
-def _load_tenant(db: Session, spec: dict[str, Any], reset: bool) -> bool:
-    """Return True if tenant was created (or reset), False if skipped."""
+def _load_tenant(db: Session, spec: dict[str, Any], reset: bool, folder: Path) -> bool:
+    """Return True if tenant was created (or reset), False if skipped. The logo is a
+    file named relative to ``folder``, the fixture's own."""
     existing_tenant = db.execute(
         select(Tenant).where(Tenant.subdomain == spec["subdomain"])
     ).scalar_one_or_none()
@@ -132,6 +134,8 @@ def _load_tenant(db: Session, spec: dict[str, Any], reset: bool) -> bool:
         profile.default_vat_rate = Decimal(str(p["default_vat_rate"]))
     profile.payment_terms_days = p.get("payment_terms_days", 30)
     profile.reminder_terms_days = p.get("reminder_terms_days", 10)
+    if p.get("logo"):
+        profile.logo = normalize_logo((folder / p["logo"]).read_bytes())
     db.flush()
     print(f"  ✓ Tenant '{spec['name']}' — login: {spec['admin_email']} / {spec['admin_password']}")
     return True

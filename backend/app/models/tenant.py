@@ -1,7 +1,7 @@
 import uuid
 from decimal import Decimal
 
-from sqlalchemy import ForeignKey, Integer, Numeric, String
+from sqlalchemy import ForeignKey, Integer, LargeBinary, Numeric, String
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.models.base import UUIDBase
@@ -37,8 +37,16 @@ class TenantProfile(UUIDBase):
     payment_terms_days: Mapped[int] = mapped_column(Integer, nullable=False, default=30)
     # New deadline printed on a payment reminder, counted from the reminder date.
     reminder_terms_days: Mapped[int] = mapped_column(Integer, nullable=False, default=10)
+    # PNG printed at the top of the invoices (app/services/logo.py). In the
+    # database, not a file: the nightly backup copies the .db files only.
+    # Deferred: read only by the PDF and the logo routes.
+    logo: Mapped[bytes | None] = mapped_column(LargeBinary, deferred=True)
 
     tenant: Mapped[Tenant] = relationship()
+
+    @property
+    def has_logo(self) -> bool:
+        return self.logo is not None
 
     @property
     def is_complete(self) -> bool:

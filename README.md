@@ -15,7 +15,8 @@ and a bilingual (EN/FR) interface. One admin user per tenant.
   drop, a gift staying under its article when that one is sold too. Prices are
   typed with a comma or a point; amounts show the Swiss way (`CHF 1’250.50`).
 - **Swiss QR-bill** — PDF with the payment part and receipt of the SIX
-  Implementation Guidelines v2.3 (structured addresses), optional TWINT block.
+  Implementation Guidelines v2.3 (structured addresses), optional TWINT block
+  and company logo.
 - **Articles & customers** — create, edit, archive and restore; customers as persons or companies,
   per-article VAT override, stock tracking on issue/cancel, yearly and quarterly
   sales, inventory mode, stock withdrawals (tastings, gifts, losses), CSV export.

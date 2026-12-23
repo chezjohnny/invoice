@@ -16,7 +16,8 @@
       "vat_number": "CHE-123.456.789 TVA",
       "default_vat_rate": 0.081,
       "payment_terms_days": 30,
-      "reminder_terms_days": 10
+      "reminder_terms_days": 10,
+      "logo": "logo.png"
     }
   },
   "articles": [

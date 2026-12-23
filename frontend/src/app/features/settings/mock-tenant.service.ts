@@ -1,8 +1,9 @@
 import { Injectable } from '@angular/core';
-import { Observable, of } from 'rxjs';
+import { Observable, map, of } from 'rxjs';
 import { ITenantService } from '../../core/tokens/tenant-service.token';
 import { CompanyProfile, CompanyProfileData } from './company.model';
 import { normalizeIban } from './iban';
+import { dataUrlOf } from './logo';
 import { normalizePhone } from './phone';
 
 const INITIAL: CompanyProfile = {
@@ -20,11 +21,13 @@ const INITIAL: CompanyProfile = {
   paymentTermsDays: 30,
   reminderTermsDays: 10,
   isComplete: true,
+  hasLogo: false,
 };
 
 @Injectable()
 export class MockTenantService implements ITenantService {
   private profile = structuredClone(INITIAL);
+  private logo = '';
 
   getProfile(): Observable<CompanyProfile> {
     return of(this.profile);
@@ -42,6 +45,26 @@ export class MockTenantService implements ITenantService {
         data.companyName && data.addressLine1 && data.postalCode && data.city && iban
       ),
     };
+    return of(this.profile);
+  }
+
+  getLogo(): Observable<string> {
+    return of(this.logo);
+  }
+
+  uploadLogo(image: Blob): Observable<CompanyProfile> {
+    return dataUrlOf(image).pipe(
+      map((url) => {
+        this.logo = url;
+        this.profile = { ...this.profile, hasLogo: true };
+        return this.profile;
+      }),
+    );
+  }
+
+  removeLogo(): Observable<CompanyProfile> {
+    this.logo = '';
+    this.profile = { ...this.profile, hasLogo: false };
     return of(this.profile);
   }
 }

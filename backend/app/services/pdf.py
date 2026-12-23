@@ -6,6 +6,7 @@ from decimal import Decimal
 from typing import TYPE_CHECKING, Literal
 
 from fpdf import FPDF
+from PIL import Image
 
 from app.services.customers import full_name
 from app.services.invoices import invoice_amounts, invoice_total
@@ -21,6 +22,11 @@ _M = 15  # left/right margin mm
 _W = 210  # A4 width mm
 _CW = [85, 18, 31, 31]  # column widths for lines table
 _SLIP_Y = 192.0  # QR slip top y mm (297-105)
+# The logo fits this box at the top right, over the title: there it costs the
+# lines table, which never runs onto a second page, only a few mm.
+_LOGO_Y = 10.0
+_LOGO_MAX_W = 50.0
+_LOGO_MAX_H = 18.0
 
 Lang = Literal["en", "fr"]
 
@@ -160,7 +166,8 @@ def _header(
     pdf.set_xy(_M, 15)
     pdf.set_font("Helvetica", "B", 14)
     pdf.cell(80, 7, profile.company_name)
-    pdf.set_xy(115, 15)
+    title_y = _LOGO_Y + _logo(pdf, profile.logo) + 4 if profile.logo else 15.0
+    pdf.set_xy(115, title_y)
     pdf.set_font("Helvetica", "B", 18)
     pdf.cell(80, 7, title, align="R")
 
@@ -177,7 +184,7 @@ def _header(
         pdf.cell(80, 5, text)
         y_left += 5
 
-    y_right = 24.0
+    y_right = title_y + 9
     if invoice.invoice_number:
         pdf.set_xy(115, y_right)
         pdf.cell(80, 5, f"N° {invoice.invoice_number}", align="R")
@@ -203,6 +210,16 @@ def _header(
         pdf.set_font("Helvetica", "", 9)
 
     return max(y_left, y_right) + 5
+
+
+def _logo(pdf: FPDF, png: bytes) -> float:
+    """Draws the logo right-aligned in its box, its proportions kept; returns its height."""
+    with Image.open(io.BytesIO(png)) as image:
+        width, height = image.size
+    scale = min(_LOGO_MAX_W / width, _LOGO_MAX_H / height)
+    w, h = width * scale, height * scale
+    pdf.image(io.BytesIO(png), x=_W - _M - w, y=_LOGO_Y, w=w, h=h)
+    return h
 
 
 def _reminder_text(pdf: FPDF, due: date, deadline: date, y: float, t: dict[str, str]) -> float:
