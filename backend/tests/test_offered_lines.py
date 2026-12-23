@@ -70,7 +70,7 @@ def test_an_article_can_be_offered_without_being_sold(
     assert article["sold_quantity"] == 0
     assert article["withdrawn_quantity"] == 2
     pdf = client.get(f"/invoices/{invoice['id']}/pdf", headers=auth_headers)
-    assert r"(Pinot Noir \(offert\))" in _pdf_text(pdf.content)
+    assert "Pinot Noir (offert)" in _pdf_text(pdf.content)
 
 
 @pytest.mark.usefixtures("complete_profile")
@@ -127,8 +127,8 @@ def test_pdf_prints_the_offered_line_at_zero(
     url = f"/invoices/{invoice['id']}/pdf"
 
     text = _pdf_text(client.get(url, headers=auth_headers).content)
-    assert r"(Pinot Noir \(offert\))" in text  # parentheses are escaped in a PDF
+    assert "Pinot Noir (offert)" in text
     # The total is the 12 sold: 300.00 + 8.1 % VAT, no VAT row for the gift.
     assert "324.30" in text
     english = _pdf_text(client.get(f"{url}?lang=en", headers=auth_headers).content)
-    assert r"(Pinot Noir \(free\))" in english
+    assert "Pinot Noir (free)" in english

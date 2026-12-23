@@ -1,5 +1,5 @@
-import re
-import zlib
+import io
+import unicodedata
 from datetime import date, datetime, timedelta
 from decimal import Decimal
 from typing import Any
@@ -8,6 +8,7 @@ from uuid import UUID
 import pytest
 from fastapi.testclient import TestClient
 from httpx import Response
+from pypdf import PdfReader
 from qrbill import QRBill
 from sqlalchemy import update
 from sqlalchemy.orm import Session
@@ -17,7 +18,13 @@ from app.models.invoice import Invoice, InvoiceLine
 from app.models.tenant import TenantProfile
 from app.services.customers import full_name
 from app.services.invoices import invoice_amounts
-from app.services.pdf import _build_qr_payload, _chf, _party_lines, _street_and_number
+from app.services.pdf import (
+    _build_qr_payload,
+    _chf,
+    _paginate,
+    _party_lines,
+    _street_and_number,
+)
 from tests.conftest import MakeInvoice
 
 CUSTOMERS = "/customers"
@@ -99,6 +106,31 @@ def test_qr_payload_contains_all_fields_in_spec_order():
     assert fields[18:21] == ["108.10", "CHF", "S"]
     assert fields[21:27] == ["Jean Dupont", "Rue de la Gare", "2", "9490", "Vaduz", "LI"]
     assert fields[27:31] == ["NON", "", "2610051", "EPD"]
+
+
+def test_qr_payload_keeps_to_the_characters_a_qr_bill_accepts():
+    fields = _build_qr_payload(
+        invoice=Invoice(invoice_number="2610051"),
+        profile=TenantProfile(
+            iban="CH9300762011623852957",
+            company_name="Cave de l’Œil – Kovač",
+            address_line1="Rue de l’Église 1",
+            postal_code="1110",
+            city="Morges",
+            country="CH",
+        ),
+        customer=Customer(
+            first_name="",
+            last_name="Bar 東",
+            address_line1="",
+            postal_code="1110",
+            city="Morges",
+            country="CH",
+        ),
+        amount=Decimal("10.00"),
+    ).split("\r\n")
+    assert fields[5:8] == ["Cave de l'Œil - Kovač", "Rue de l'Église", "1"]
+    assert fields[21] == "Bar ?"
 
 
 def _qrbill_party(name: str, line1: str, postal_code: str, city: str, country: str):
@@ -724,8 +756,75 @@ def test_download_pdf(
 
 
 def _pdf_text(content: bytes) -> str:
-    streams = re.findall(rb"stream\r?\n(.*?)\r?\nendstream", content, re.DOTALL)
-    return b"".join(zlib.decompress(s) for s in streams if s[:1] == b"x").decode("latin-1")
+    return "\n".join(_pdf_pages(content))
+
+
+def _pdf_pages(content: bytes) -> list[str]:
+    return [page.extract_text() for page in PdfReader(io.BytesIO(content)).pages]
+
+
+@pytest.mark.parametrize(
+    "description",
+    [
+        "Œil-de-Perdrix",
+        "Cuvée l’Orme – 75 cl",
+        "Bon de 10 €",
+        "Kovač",
+        unicodedata.normalize("NFD", "Rosé"),
+    ],
+)
+@pytest.mark.usefixtures("complete_profile")
+def test_pdf_prints_text_beyond_latin_1(
+    client: TestClient, auth_headers: dict[str, str], make_invoice: MakeInvoice, description: str
+):
+    invoice = make_invoice("issue", lines=[LINE | {"description_snapshot": description}])
+    resp = client.get(f"{INVOICES}/{invoice['id']}/pdf", headers=auth_headers)
+    assert resp.status_code == 200
+    assert unicodedata.normalize("NFC", description) in _pdf_text(resp.content)
+
+
+@pytest.mark.usefixtures("complete_profile")
+def test_pdf_continues_a_long_invoice_on_a_second_page(
+    client: TestClient, auth_headers: dict[str, str], make_invoice: MakeInvoice
+):
+    names = [f"Article {n:02d}" for n in range(40)]
+    invoice = make_invoice("issue", lines=[LINE | {"description_snapshot": n} for n in names])
+    url = f"{INVOICES}/{invoice['id']}/pdf"
+
+    first, second = _pdf_pages(client.get(url, headers=auth_headers).content)
+    # Every line once, in order, on one page or the other.
+    printed = [line[:10] for line in f"{first}\n{second}".splitlines() if "Article" in line]
+    assert printed == names
+    assert "Page 1/2" in first and "Page 2/2" in second
+    assert f"Facture N° {invoice['invoice_number']}" in second
+    # The totals and the QR-bill close the last page only.
+    for text in ("TOTAL CHF", "Récépissé"):
+        assert text not in first
+        assert text in second
+
+
+@pytest.mark.usefixtures("complete_profile")
+def test_pdf_wraps_a_long_description(
+    client: TestClient, auth_headers: dict[str, str], make_invoice: MakeInvoice
+):
+    name = "Petite Arvine de Fully Grand Cru vieilles vignes élevée en barrique, bouteille 75 cl"
+    invoice = make_invoice("issue", lines=[LINE | {"description_snapshot": name}])
+    text = _pdf_text(client.get(f"{INVOICES}/{invoice['id']}/pdf", headers=auth_headers).content)
+    assert name not in text  # not on one row, over the quantity and the price
+    assert "Petite Arvine de Fully" in text and "bouteille 75 cl" in text
+
+
+@pytest.mark.parametrize("closing", [20.0, 60.0])
+@pytest.mark.parametrize("height", [5, 15])
+def test_pagination_leaves_room_for_the_totals(height: int, closing: float):
+    for lines in range(80):
+        counts = _paginate([height] * lines, 90.0, closing, 190.0)
+        assert sum(counts) == lines
+        for page, count in enumerate(counts):
+            end = (90.0 if page == 0 else 26.0) + 6 + count * height
+            assert end + closing <= 190 if page == len(counts) - 1 else end <= 280
+        # The totals never stand alone on their page.
+        assert lines == 0 or counts[-1] > 0
 
 
 def test_pdf_shows_twint_payment_only_when_configured(
@@ -820,7 +919,7 @@ def test_company_customer_is_named_without_a_first_name(
     assert listed[0]["customer_name"] == "Garage du Lac SA"
     pdf_url = f"{INVOICES}/{create.json()['id']}/pdf"
     text = _pdf_text(client.get(pdf_url, headers=auth_headers).content)
-    assert "(Garage du Lac SA)" in text
+    assert "Garage du Lac SA" in text
 
 
 def test_pdf_header_shows_company_phone(

@@ -2,10 +2,13 @@ from __future__ import annotations
 
 import io
 import re
+import unicodedata
 from decimal import Decimal
-from typing import TYPE_CHECKING, Literal
+from pathlib import Path
+from typing import TYPE_CHECKING, Literal, cast
 
 from fpdf import FPDF
+from fpdf.enums import MethodReturnValue
 from PIL import Image
 
 from app.services.customers import full_name
@@ -22,11 +25,18 @@ _M = 15  # left/right margin mm
 _W = 210  # A4 width mm
 _CW = [85, 18, 31, 31]  # column widths for lines table
 _SLIP_Y = 192.0  # QR slip top y mm (297-105)
+_PAGE_BOTTOM = 280.0  # where the lines stop on a page without the QR slip
+_CONTINUED_Y = 26.0  # where the lines table goes on, on the following pages
 # The logo fits this box at the top right, over the title: there it costs the
-# lines table, which never runs onto a second page, only a few mm.
+# lines table of the first page only a few mm.
 _LOGO_Y = 10.0
 _LOGO_MAX_W = 50.0
 _LOGO_MAX_H = 18.0
+
+# Embedded, one of the fonts the QR-bill guidelines allow: the PDF's built-in
+# Helvetica only knows Latin-1, neither "Œil-de-Perdrix" nor a typographic "’".
+_FONT = "LiberationSans"
+_FONT_DIR = Path(__file__).resolve().parents[1] / "fonts"
 
 Lang = Literal["en", "fr"]
 
@@ -34,6 +44,7 @@ Lang = Literal["en", "fr"]
 _LABELS: dict[Lang, dict[str, str]] = {
     "en": {
         "invoice": "Invoice",
+        "page": "Page {page}/{pages}",
         "phone": "Phone: {phone}",
         "vat_number": "VAT no.: {number}",
         "date": "Date:",
@@ -75,6 +86,7 @@ _LABELS: dict[Lang, dict[str, str]] = {
     },
     "fr": {
         "invoice": "Facture",
+        "page": "Page {page}/{pages}",
         "phone": "Tél. : {phone}",
         "vat_number": "N° TVA : {number}",
         "date": "Date :",
@@ -117,6 +129,18 @@ _LABELS: dict[Lang, dict[str, str]] = {
 }
 
 
+class _Pdf(FPDF):
+    def __init__(self) -> None:
+        super().__init__(orientation="P", unit="mm", format="A4")
+        self.add_font(_FONT, "", _FONT_DIR / "LiberationSans-Regular.ttf")
+        self.add_font(_FONT, "B", _FONT_DIR / "LiberationSans-Bold.ttf")
+        self.set_auto_page_break(False)
+
+    def normalize_text(self, text: str) -> str:
+        # "é" typed as "e" and an accent (pasted from macOS) as the font draws it: one glyph.
+        return super().normalize_text(unicodedata.normalize("NFC", text))
+
+
 def generate_invoice_pdf(
     invoice: Invoice,
     customer: Customer,
@@ -124,25 +148,36 @@ def generate_invoice_pdf(
     lang: Lang = "fr",
     reminder: InvoiceReminder | None = None,
 ) -> bytes:
-    """The invoice, or with ``reminder`` the payment reminder for it: same lines and QR-bill."""
+    """The invoice, or with ``reminder`` the payment reminder for it: same lines and QR-bill.
+
+    The lines run onto as many pages as they need; the totals and the payment
+    means come after them, on the last one."""
     t = _LABELS[lang]
-    lines = invoice.lines
-    pdf = FPDF(orientation="P", unit="mm", format="A4")
-    pdf.set_auto_page_break(False)
+    pdf = _Pdf()
     pdf.add_page()
 
     y = _header(pdf, profile, invoice, reminder, t)
     y = _customer_block(pdf, customer, y, t)
     if reminder is not None and invoice.due_date is not None:
         y = _reminder_text(pdf, invoice.due_date, reminder.due_on, y, t)
-    y = _lines_table(pdf, lines, y, t)
-    y = _totals_block(pdf, invoice, y, t)
     # A paid invoice serves as a receipt: no payment means, so it is not paid twice.
-    if invoice.paid_at is None:
-        if profile.twint_phone:
-            _twint_block(pdf, invoice, profile.twint_phone, y, t)
-        if profile.iban:
-            _qr_slip(pdf, invoice, customer, profile, t)
+    twint_phone = profile.twint_phone if invoice.paid_at is None else None
+    has_slip = invoice.paid_at is None and bool(profile.iban)
+
+    totals = _totals_rows(invoice, t)
+    closing = _TABLE_GAP + len(totals) * 5
+    if invoice.paid_at:
+        closing += 7
+    if twint_phone:
+        closing += 5 + 10
+    y = _lines_pages(
+        pdf, invoice, profile, y, closing, _SLIP_Y - 2 if has_slip else _PAGE_BOTTOM, t
+    )
+    y = _totals_block(pdf, invoice, totals, y, t)
+    if twint_phone:
+        _twint_block(pdf, invoice, twint_phone, y, t)
+    if has_slip:
+        _qr_slip(pdf, invoice, customer, profile, t)
 
     return bytes(pdf.output())
 
@@ -164,14 +199,14 @@ def _header(
     else:
         title = t["reminder_n"].format(n=reminder.number)
     pdf.set_xy(_M, 15)
-    pdf.set_font("Helvetica", "B", 14)
+    pdf.set_font(_FONT, "B", 14)
     pdf.cell(80, 7, profile.company_name)
     title_y = _LOGO_Y + _logo(pdf, profile.logo) + 4 if profile.logo else 15.0
     pdf.set_xy(115, title_y)
-    pdf.set_font("Helvetica", "B", 18)
+    pdf.set_font(_FONT, "B", 18)
     pdf.cell(80, 7, title, align="R")
 
-    pdf.set_font("Helvetica", "", 9)
+    pdf.set_font(_FONT, "", 9)
     y_left = 24.0
     lines = _creditor_lines(profile)[1:]  # the name is the title above
     if profile.phone:
@@ -199,7 +234,7 @@ def _header(
         pdf.cell(80, 5, f"{t['due']} {invoice.due_date.strftime('%d.%m.%Y')}", align="R")
         y_right += 5
     if reminder is not None:
-        pdf.set_font("Helvetica", "B", 9)
+        pdf.set_font(_FONT, "B", 9)
         for label, day in [
             (t["reminder_date"], reminder.sent_on),
             (t["reminder_due"], reminder.due_on),
@@ -207,7 +242,7 @@ def _header(
             pdf.set_xy(115, y_right)
             pdf.cell(80, 5, f"{label} {day.strftime('%d.%m.%Y')}", align="R")
             y_right += 5
-        pdf.set_font("Helvetica", "", 9)
+        pdf.set_font(_FONT, "", 9)
 
     return max(y_left, y_right) + 5
 
@@ -224,7 +259,7 @@ def _logo(pdf: FPDF, png: bytes) -> float:
 
 def _reminder_text(pdf: FPDF, due: date, deadline: date, y: float, t: dict[str, str]) -> float:
     pdf.set_xy(_M, y)
-    pdf.set_font("Helvetica", "", 9)
+    pdf.set_font(_FONT, "", 9)
     text = t["reminder_text"].format(
         due=due.strftime("%d.%m.%Y"), deadline=deadline.strftime("%d.%m.%Y")
     )
@@ -234,15 +269,15 @@ def _reminder_text(pdf: FPDF, due: date, deadline: date, y: float, t: dict[str, 
 
 def _customer_block(pdf: FPDF, customer: Customer, y: float, t: dict[str, str]) -> float:
     pdf.set_xy(_M, y)
-    pdf.set_font("Helvetica", "", 9)
+    pdf.set_font(_FONT, "", 9)
     pdf.cell(80, 5, t["bill_to"])
     y += 5
     name, *address = _debtor_lines(customer)
     pdf.set_xy(_M, y)
-    pdf.set_font("Helvetica", "B", 10)
+    pdf.set_font(_FONT, "B", 10)
     pdf.cell(80, 5, name)
     y += 5
-    pdf.set_font("Helvetica", "", 9)
+    pdf.set_font(_FONT, "", 9)
     for text in address:
         pdf.set_xy(_M, y)
         pdf.cell(80, 5, text)
@@ -250,48 +285,135 @@ def _customer_block(pdf: FPDF, customer: Customer, y: float, t: dict[str, str]) 
     return y + 5
 
 
-def _lines_table(pdf: FPDF, lines: list[InvoiceLine], y: float, t: dict[str, str]) -> float:
+_TABLE_GAP = 3  # between the last line and the totals
+_ROW_H = 5
+_TABLE_HEAD_H = 6
+
+
+def _lines_pages(
+    pdf: FPDF,
+    invoice: Invoice,
+    profile: TenantProfile,
+    y: float,
+    closing: float,
+    closing_bottom: float,
+    t: dict[str, str],
+) -> float:
+    """The lines table, over as many pages as it takes to leave ``closing`` mm above
+    ``closing_bottom`` on the last one; returns the y of the totals there."""
+    pdf.set_font(_FONT, "", 9)
+    rows = [(line, _wrapped_description(pdf, line, t)) for line in invoice.lines]
+    counts = _paginate([len(text) * _ROW_H for _, text in rows], y, closing, closing_bottom)
+    pages = len(counts)
+    start = 0
+    for page, count in enumerate(counts, 1):
+        if page > 1:
+            pdf.add_page()
+            _continued_header(pdf, invoice, profile, page, pages, t)
+            y = _CONTINUED_Y
+        elif pages > 1:
+            pdf.set_font(_FONT, "", 9)
+            pdf.set_xy(115, _PAGE_BOTTOM + 3)
+            pdf.cell(80, 5, t["page"].format(page=page, pages=pages), align="R")
+        if count or pages == 1:
+            y = _lines_table(pdf, rows[start : start + count], y, t)
+        start += count
+    return y + _TABLE_GAP
+
+
+def _paginate(
+    heights: list[int], first_y: float, closing: float, closing_bottom: float
+) -> list[int]:
+    """How many lines go on each page. The last line stays with the totals, when
+    they need a page of their own."""
+    counts: list[int] = []
+    y = first_y + _TABLE_HEAD_H
+    while heights:
+        if y + sum(heights) + closing <= closing_bottom:
+            return [*counts, len(heights)]
+        count, y = 1, y + heights[0]
+        while count < len(heights) - 1 and y + heights[count] <= _PAGE_BOTTOM:
+            y += heights[count]
+            count += 1
+        counts.append(count)
+        heights = heights[count:]
+        y = _CONTINUED_Y + _TABLE_HEAD_H
+    return [*counts, 0]
+
+
+def _continued_header(
+    pdf: FPDF, invoice: Invoice, profile: TenantProfile, page: int, pages: int, t: dict[str, str]
+) -> None:
+    pdf.set_font(_FONT, "B", 9)
+    pdf.set_xy(_M, 15)
+    pdf.cell(80, 5, profile.company_name)
+    pdf.set_font(_FONT, "", 9)
+    parts = [t["page"].format(page=page, pages=pages)]
+    if invoice.invoice_number:
+        parts.insert(0, f"{t['invoice']} N° {invoice.invoice_number}")
+    pdf.set_xy(115, 15)
+    pdf.cell(80, 5, " - ".join(parts), align="R")
+
+
+def _wrapped_description(pdf: FPDF, line: InvoiceLine, t: dict[str, str]) -> list[str]:
+    text = line.description_snapshot
+    if line.offered:
+        text = t["offered"].format(description=text)
+    wrapped = pdf.multi_cell(_CW[0], _ROW_H, text, dry_run=True, output=MethodReturnValue.LINES)
+    return cast(list[str], wrapped) or [""]
+
+
+def _lines_table(
+    pdf: FPDF, rows: list[tuple[InvoiceLine, list[str]]], y: float, t: dict[str, str]
+) -> float:
     pdf.set_fill_color(235, 235, 235)
-    pdf.set_font("Helvetica", "B", 9)
+    pdf.set_font(_FONT, "B", 9)
     pdf.set_xy(_M, y)
     headers = [t["description"], t["qty"], t["unit_price"], t["total"]]
     for i, (w, h) in enumerate(zip(_CW, headers, strict=True)):
-        pdf.cell(w, 6, h, border="B", fill=True, align="L" if i == 0 else "R")
-    y += 6
+        pdf.cell(w, _TABLE_HEAD_H, h, border="B", fill=True, align="L" if i == 0 else "R")
+    y += _TABLE_HEAD_H
 
-    pdf.set_font("Helvetica", "", 9)
-    for ln in lines:
-        price = Decimal(ln.unit_price_snapshot)
-        description = ln.description_snapshot
-        cells = [
-            t["offered"].format(description=description) if ln.offered else description,
-            str(ln.quantity),
-            _chf(price),
-            _chf(ln.quantity * price),
-        ]
+    pdf.set_font(_FONT, "", 9)
+    for line, description in rows:
+        price = Decimal(line.unit_price_snapshot)
+        cells = [description[0], str(line.quantity), _chf(price), _chf(line.quantity * price)]
         pdf.set_xy(_M, y)
-        for w, text in zip(_CW, cells, strict=True):
-            pdf.cell(w, 5, text, align="L" if text == cells[0] else "R")
-        y += 5
-    return y + 3
+        for i, (w, text) in enumerate(zip(_CW, cells, strict=True)):
+            pdf.cell(w, _ROW_H, text, align="L" if i == 0 else "R")
+        y += _ROW_H
+        for text in description[1:]:
+            pdf.set_xy(_M, y)
+            pdf.cell(_CW[0], _ROW_H, text)
+            y += _ROW_H
+    return y
 
 
-def _totals_block(pdf: FPDF, invoice: Invoice, y: float, t: dict[str, str]) -> float:
+def _totals_rows(invoice: Invoice, t: dict[str, str]) -> list[tuple[str, Decimal, bool]]:
+    """Label, amount, and whether it is the total, in bold."""
     amounts = invoice_amounts(invoice)
     percent = float(invoice.discount_percent)
-
-    x_lbl = _M + _CW[0] + _CW[1]
-    w_lbl, w_amt = _CW[2], _CW[3]
-
     rows: list[tuple[str, Decimal, bool]] = [(t["subtotal"], amounts.subtotal, False)]
     if amounts.discount:
         rows.append((f"{t['discount']} ({percent:.1f} %)", -amounts.discount, False))
     rows.extend((f"{t['vat']} {rate * 100:.1f} %", vat, False) for rate, vat in amounts.vat.items())
     rows.append(("TOTAL CHF", amounts.total, True))
+    return rows
+
+
+def _totals_block(
+    pdf: FPDF,
+    invoice: Invoice,
+    rows: list[tuple[str, Decimal, bool]],
+    y: float,
+    t: dict[str, str],
+) -> float:
+    x_lbl = _M + _CW[0] + _CW[1]
+    w_lbl, w_amt = _CW[2], _CW[3]
 
     for label, amount, bold in rows:
         pdf.set_xy(x_lbl, y)
-        pdf.set_font("Helvetica", "B" if bold else "", 9)
+        pdf.set_font(_FONT, "B" if bold else "", 9)
         pdf.cell(w_lbl, 5, label, align="R")
         pdf.cell(w_amt, 5, _chf(amount), align="R")
         if bold:
@@ -302,7 +424,7 @@ def _totals_block(pdf: FPDF, invoice: Invoice, y: float, t: dict[str, str]) -> f
     if invoice.paid_at:
         y += 2
         pdf.set_xy(x_lbl, y)
-        pdf.set_font("Helvetica", "B", 10)
+        pdf.set_font(_FONT, "B", 10)
         method = invoice.payment_method
         paid_on = t[f"paid_on_{method.value}"] if method else t["paid_on"]
         pdf.cell(
@@ -325,10 +447,10 @@ def _twint_block(
 ) -> None:
     local = _local_phone(phone)
     pdf.set_xy(_M, y)
-    pdf.set_font("Helvetica", "B", 9)
+    pdf.set_font(_FONT, "B", 9)
     pdf.cell(80, 5, t["twint_title"])
     pdf.set_xy(_M, y + 5)
-    pdf.set_font("Helvetica", "", 9)
+    pdf.set_font(_FONT, "", 9)
     text = t["twint_send"].format(amount=_chf(invoice_total(invoice)), phone=local)
     if invoice.invoice_number:
         text += t["twint_message"].format(number=invoice.invoice_number)
@@ -399,7 +521,7 @@ def _qr_slip(
     _slip_payer(pdf, x, y, width, t, debtor, 6, box=(52, 20))
     _slip_amount(pdf, x, amount, t, 6)
     pdf.set_xy(x, _SLIP_Y + 82)
-    pdf.set_font("Helvetica", "B", 6)
+    pdf.set_font(_FONT, "B", 6)
     pdf.cell(width, 4, t["acceptance_point"], align="R")
 
     # Payment part: headings 8 pt, values 10 pt.
@@ -426,7 +548,22 @@ def _slip_party(name: str, line1: str, postal_code: str, city: str, country: str
     """As the QR code carries it: no address complement (c/o, PO box), which
     belongs on the invoice; a country code before the postal code when abroad."""
     prefix = "" if country == "CH" else f"{country}-"
-    return [text for text in (name, line1, f"{prefix}{postal_code} {city}") if text.strip()]
+    lines = (_qr_text(text) for text in (name, line1, f"{prefix}{postal_code} {city}"))
+    return [text for text in lines if text]
+
+
+_QR_PUNCTUATION = str.maketrans(
+    {"’": "'", "‘": "'", "“": '"', "”": '"', "‑": "-", "–": "-", "—": "-", "…": "..."}
+)
+# All a QR-bill may hold (guidelines v2.3): Basic Latin, Latin-1 Supplement,
+# Latin Extended-A, and Ș ș Ț ț €.
+_NOT_IN_QR = re.compile(r"[^ -~\u00a0-\u017f\u0218-\u021b\u20ac]")
+
+
+def _qr_text(text: str) -> str:
+    """The text in the characters a QR-bill accepts: a bank may refuse the others."""
+    text = unicodedata.normalize("NFC", " ".join(text.split()))
+    return _NOT_IN_QR.sub("?", text.translate(_QR_PUNCTUATION))
 
 
 def _cut_lines(pdf: FPDF) -> None:
@@ -446,7 +583,7 @@ def _cut_lines(pdf: FPDF) -> None:
 
 def _slip_title(pdf: FPDF, x: float, title: str) -> None:
     pdf.set_xy(x, _SLIP_Y + 5)
-    pdf.set_font("Helvetica", "B", 11)
+    pdf.set_font(_FONT, "B", 11)
     pdf.cell(50, 5, title)
 
 
@@ -456,10 +593,10 @@ def _slip_field(
     """A heading over its values (2 pt larger), then a blank line; returns the next y."""
     line = (size + 3) * _PT
     pdf.set_xy(x, y)
-    pdf.set_font("Helvetica", "B", size)
+    pdf.set_font(_FONT, "B", size)
     pdf.cell(width, line, heading)
     y += line
-    pdf.set_font("Helvetica", "", size + 2)
+    pdf.set_font(_FONT, "", size + 2)
     for value in values:
         pdf.set_xy(x, y)
         pdf.multi_cell(width, line, value)
@@ -483,7 +620,7 @@ def _slip_payer(
     # No payer in the QR code: a field to fill in by hand.
     line = (size + 3) * _PT
     pdf.set_xy(x, y)
-    pdf.set_font("Helvetica", "B", size)
+    pdf.set_font(_FONT, "B", size)
     pdf.cell(width, line, t["payable_by_blank"])
     _corner_marks(pdf, x + pdf.c_margin, y + line + 1, *box)
 
@@ -503,11 +640,11 @@ def _slip_amount(pdf: FPDF, x: float, amount: Decimal, t: dict[str, str], size: 
     line = (size + 3) * _PT
     currency = 2 * size  # mm, wide enough for "Currency" / "Monnaie"
     pdf.set_xy(x, _SLIP_Y + 68)
-    pdf.set_font("Helvetica", "B", size)
+    pdf.set_font(_FONT, "B", size)
     pdf.cell(currency, line, t["currency"])
     pdf.cell(30, line, t["amount"])
     pdf.set_xy(x, _SLIP_Y + 68 + line)
-    pdf.set_font("Helvetica", "", size + 2)
+    pdf.set_font(_FONT, "", size + 2)
     pdf.cell(currency, line, "CHF")
     pdf.cell(30, line, _chf(amount, " "))
 
@@ -613,6 +750,7 @@ def _structured_address(
     since November 2025. Without postal code and town, the party is left blank."""
     if not _has_address(postal_code, city):
         return [""] * 7
+    name, line1, postal_code, city = map(_qr_text, (name, line1, postal_code, city))
     street, number = _street_and_number(line1)
     return ["S", name[:70], street[:70], number[:16], postal_code[:16], city[:35], country]
 
