@@ -94,9 +94,12 @@ backend-fmt: ## Format backend code and apply safe lint fixes
 backend-typecheck: ## Type-check backend code and tests
 	uv --directory backend run mypy app tests
 
+# Ignored, as in CI: GHSA-rr9w-vmjp-9cg9, a crash in Pillow's ImageMath on a
+# crafted TIFF; the app never calls ImageMath and its logo takes no TIFF. Drop the
+# exception once Pillow ships a fixed version.
 .PHONY: backend-audit
 backend-audit: ## Check backend dependencies for known vulnerabilities (pip-audit, needs network)
-	uv --directory backend run pip-audit --skip-editable
+	uv --directory backend run pip-audit --skip-editable --ignore-vuln GHSA-rr9w-vmjp-9cg9
 
 .PHONY: backend-migrations-check
 backend-migrations-check: backend-migrate ## Fail if the models have changes no migration covers

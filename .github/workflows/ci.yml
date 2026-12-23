@@ -45,8 +45,9 @@ jobs:
       - name: Tests
         run: uv run pytest
 
+      # The Makefile's backend-audit says why this advisory is ignored, and when not to.
       - name: Audit dependencies
-        run: uv run pip-audit --skip-editable
+        run: uv run pip-audit --skip-editable --ignore-vuln GHSA-rr9w-vmjp-9cg9
 
   frontend:
     runs-on: ubuntu-latest
