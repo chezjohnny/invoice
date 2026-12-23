@@ -49,6 +49,7 @@ def test_create_tenant_refuses_a_taken_email_or_subdomain(
     "change, message",
     [
         ({"password": "12345678"}, "at least 9 characters"),
+        ({"password": "é" * 37}, "over 72 bytes"),
         ({"email": "not-an-email"}, "Invalid email"),
         ({"name": " "}, "required"),
     ],
@@ -59,6 +60,22 @@ def test_create_tenant_validates_its_input(
     with pytest.raises(TenantError, match=message):
         create_tenant(db_session, **({**TENANT, "password": PASSWORD} | change))
     assert db_session.scalar(select(User)) is None
+
+
+@pytest.mark.parametrize("email", [TENANT["email"], "ghost@cave.ch"])
+@pytest.mark.parametrize("password", ["a" * 73, "é" * 37])
+def test_a_password_too_long_for_bcrypt_is_just_wrong(
+    client: TestClient, db_session: Session, email: str, password: str
+):
+    create_tenant(db_session, **TENANT, password=PASSWORD)
+    db_session.commit()
+    assert _login(client, email, password) == 401
+
+
+def test_the_longest_password_signs_in(client: TestClient, db_session: Session):
+    create_tenant(db_session, **TENANT, password="é" * 36)
+    db_session.commit()
+    assert _login(client, TENANT["email"], "é" * 36) == 200
 
 
 def test_set_password(client: TestClient, db_session: Session):

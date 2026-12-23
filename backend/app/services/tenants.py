@@ -4,7 +4,7 @@ from pydantic import EmailStr, TypeAdapter, ValidationError
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.core.security import hash_password
+from app.core.security import MAX_PASSWORD_BYTES, hash_password
 from app.models.tenant import Tenant, TenantProfile, User
 
 MIN_PASSWORD_LENGTH = 9
@@ -24,6 +24,10 @@ def _email(value: str) -> str:
 def _password_hash(password: str) -> str:
     if len(password) < MIN_PASSWORD_LENGTH:
         raise TenantError(f"The password needs at least {MIN_PASSWORD_LENGTH} characters")
+    if len(password.encode()) > MAX_PASSWORD_BYTES:
+        raise TenantError(
+            f"The password is over {MAX_PASSWORD_BYTES} bytes (an accented letter counts for two)"
+        )
     return hash_password(password)
 
 

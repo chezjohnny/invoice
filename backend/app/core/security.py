@@ -6,12 +6,18 @@ import jwt
 
 from app.core.config import settings
 
+# bcrypt reads no further, and refuses more: 72 bytes, "é" counting for two.
+MAX_PASSWORD_BYTES = 72
+
 
 def hash_password(password: str) -> str:
     return bcrypt.hashpw(password.encode(), bcrypt.gensalt()).decode()
 
 
 def verify_password(plain: str, hashed: str) -> bool:
+    # No stored password is that long: wrong, rather than an error.
+    if len(plain.encode()) > MAX_PASSWORD_BYTES:
+        return False
     return bcrypt.checkpw(plain.encode(), hashed.encode())
 
 
