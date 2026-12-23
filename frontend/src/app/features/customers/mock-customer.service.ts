@@ -109,10 +109,10 @@ export class MockCustomerService implements ICustomerService {
   }
 
   exportCsv(): Observable<Blob> {
-    const lines = ['first_name,last_name,email,address_line1,address_line2,postal_code,city,country'];
+    const lines = ['first_name;last_name;email;address_line1;address_line2;postal_code;city;country;phones'];
     for (const c of this.customers.filter((c) => !c.isArchived)) {
       lines.push(
-        `${c.firstName},${c.lastName},${c.email ?? ''},${c.addressLine1},${c.addressLine2 ?? ''},${c.postalCode},${c.city},${c.country}`
+        `${c.firstName};${c.lastName};${c.email ?? ''};${c.addressLine1};${c.addressLine2 ?? ''};${c.postalCode};${c.city};${c.country};${c.phones.map((p) => p.number).join(', ')}`
       );
     }
     return of(new Blob([lines.join('\n')], { type: 'text/csv' }));

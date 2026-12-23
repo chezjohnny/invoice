@@ -101,6 +101,7 @@ def export_customers_csv(
             "postal_code",
             "city",
             "country",
+            "phones",
         ],
         (
             [
@@ -112,6 +113,7 @@ def export_customers_csv(
                 c.postal_code,
                 c.city,
                 c.country,
+                ", ".join(_phone(entry) for entry in c.phones),
             ]
             for c in customers
         ),
@@ -174,6 +176,11 @@ def restore_customer(
 ) -> Customer:
     customer = _get_customer(customer_id, current_user.tenant_id, db)
     return set_archived(db, customer, archived=False)
+
+
+def _phone(entry: dict[str, str]) -> str:
+    """'Mobile: 079 123 45 67', or the number alone."""
+    return ": ".join(text for text in (entry.get("label"), entry.get("number")) if text)
 
 
 def _get_customer(customer_id: uuid.UUID, tenant_id: uuid.UUID, db: Session) -> Customer:

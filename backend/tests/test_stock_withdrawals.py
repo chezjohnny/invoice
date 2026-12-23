@@ -169,7 +169,7 @@ def test_export_articles_csv_for_the_period(client: TestClient, auth_headers: di
     )
     assert resp.status_code == 200
     assert "articles-2025-Q2.csv" in resp.headers["content-disposition"]
-    rows = list(csv.reader(io.StringIO(resp.text)))
+    rows = list(csv.reader(io.StringIO(resp.content.decode("utf-8-sig")), delimiter=";"))
     assert rows[0] == [
         "name",
         "description",
@@ -184,11 +184,19 @@ def test_export_articles_csv_for_the_period(client: TestClient, auth_headers: di
 
     all_time = client.get(f"{ARTICLES}/export.csv", headers=auth_headers)
     assert 'filename="articles.csv"' in all_time.headers["content-disposition"]
-    assert list(csv.reader(io.StringIO(all_time.text)))[1][6] == "3"
+    assert (
+        list(csv.reader(io.StringIO(all_time.content.decode("utf-8-sig")), delimiter=";"))[1][6]
+        == "3"
+    )
 
     archived = client.get(f"{ARTICLES}/export.csv?archived=true", headers=auth_headers)
     assert 'filename="articles-archived.csv"' in archived.headers["content-disposition"]
-    assert [r[0] for r in list(csv.reader(io.StringIO(archived.text)))[1:]] == ["Chasselas"]
+    assert [
+        r[0]
+        for r in list(csv.reader(io.StringIO(archived.content.decode("utf-8-sig")), delimiter=";"))[
+            1:
+        ]
+    ] == ["Chasselas"]
 
     bad = client.get(f"{ARTICLES}/export.csv?sales_quarter=1", headers=auth_headers)
     assert bad.status_code == 422

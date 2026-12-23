@@ -109,9 +109,12 @@ def test_export_csv(client: TestClient, auth_headers: dict[str, str]):
     resp = client.get(f"{CUSTOMERS}/export.csv", headers=auth_headers)
     assert resp.status_code == 200
     assert resp.headers["content-type"].startswith("text/csv")
-    lines = resp.text.strip().split("\n")
-    assert lines[0].startswith("first_name,last_name,email,address_line1,address_line2,")
-    assert "Case postale 34" in lines[1]
+    # The mark by which Excel knows UTF-8.
+    assert resp.content.startswith(b"\xef\xbb\xbf")
+    (customer,) = csv.DictReader(io.StringIO(resp.content.decode("utf-8-sig")), delimiter=";")
+    assert customer["first_name"] == "Jean"
+    assert customer["address_line2"] == "Case postale 34"
+    assert customer["phones"] == "Mobile: +41 79 123 45 67"
 
 
 def test_customer_tenant_isolation(
@@ -254,6 +257,6 @@ def test_export_csv_keeps_formulas_as_text(client: TestClient, auth_headers: dic
         headers=auth_headers,
     )
     resp = client.get(f"{CUSTOMERS}/export.csv", headers=auth_headers)
-    row = list(csv.reader(io.StringIO(resp.text)))[1]
+    row = list(csv.reader(io.StringIO(resp.content.decode("utf-8-sig")), delimiter=";"))[1]
     assert row[0] == "'+41"
     assert row[1] == '\'=HYPERLINK("http://evil.example","x")'

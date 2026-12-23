@@ -75,9 +75,9 @@ export class MockArticleService implements IArticleService {
   }
 
   exportCsv(archived: boolean): Observable<Blob> {
-    const lines = ['name,description,unit_price,vat_rate,stock_quantity,sold_quantity,withdrawn_quantity'];
+    const lines = ['name;description;unit_price;vat_rate;stock_quantity;sold_quantity;withdrawn_quantity'];
     for (const a of this.articles.filter((a) => a.isArchived === archived)) {
-      lines.push(`${a.name},${a.description},${a.unitPrice},${a.vatRateOverride ?? ''},${a.stockQuantity},0,0`);
+      lines.push(`${a.name};${a.description};${a.unitPrice};${a.vatRateOverride ?? ''};${a.stockQuantity};0;0`);
     }
     return of(new Blob([lines.join('\n')], { type: 'text/csv' }));
   }
