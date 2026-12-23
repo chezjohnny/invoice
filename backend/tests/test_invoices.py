@@ -902,6 +902,37 @@ def test_pdf_shows_payment_date_once_paid(
     assert "Paid by bank transfer on 12.03.2026" in english
 
 
+@pytest.mark.parametrize(
+    ("steps", "fields", "payable"),
+    [
+        (("issue",), {}, True),
+        ((), {}, False),
+        (("issue", "cancel"), {}, False),
+        (("issue", "pay"), {}, False),
+        (("issue",), {"discount_percent": "100"}, False),  # nothing to pay
+    ],
+)
+@pytest.mark.usefixtures("complete_profile")
+def test_pdf_asks_for_payment_only_when_owed(
+    client: TestClient,
+    auth_headers: dict[str, str],
+    make_invoice: MakeInvoice,
+    steps: tuple[str, ...],
+    fields: dict[str, str],
+    payable: bool,
+):
+    profile = client.get("/tenant/profile", headers=auth_headers).json()
+    client.put(
+        "/tenant/profile", json=profile | {"twint_phone": "079 123 45 67"}, headers=auth_headers
+    )
+    invoice = make_invoice(*steps, **fields)
+    resp = client.get(f"{INVOICES}/{invoice['id']}/pdf", headers=auth_headers)
+    text = _pdf_text(resp.content)
+    assert ("Section paiement" in text) is payable
+    assert ("Payer avec TWINT" in text) is payable
+    assert ("Échéance" in text) is (invoice["status"] == "issued")
+
+
 def test_company_customer_is_named_without_a_first_name(
     client: TestClient, auth_headers: dict[str, str], complete_profile: None
 ):
@@ -965,6 +996,7 @@ def test_pdf_language(
         },
         headers=auth_headers,
     )
+    client.post(f"{INVOICES}/{create.json()['id']}/issue", headers=auth_headers)
     pdf_url = f"{INVOICES}/{create.json()['id']}/pdf"
 
     french = _pdf_text(client.get(pdf_url, headers=auth_headers).content)

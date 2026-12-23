@@ -11,6 +11,7 @@ from fpdf import FPDF
 from fpdf.enums import MethodReturnValue
 from PIL import Image
 
+from app.models.invoice import InvoiceStatus
 from app.services.customers import full_name
 from app.services.invoices import invoice_amounts, invoice_total
 
@@ -160,9 +161,11 @@ def generate_invoice_pdf(
     y = _customer_block(pdf, customer, y, t)
     if reminder is not None and invoice.due_date is not None:
         y = _reminder_text(pdf, invoice.due_date, reminder.due_on, y, t)
-    # A paid invoice serves as a receipt: no payment means, so it is not paid twice.
-    twint_phone = profile.twint_phone if invoice.paid_at is None else None
-    has_slip = invoice.paid_at is None and bool(profile.iban)
+    # Payment means only for an amount owed: not on a draft, which has no number to
+    # quote, nor a paid (it serves as a receipt), cancelled or free invoice.
+    payable = invoice.status == InvoiceStatus.ISSUED and invoice_total(invoice) > 0
+    twint_phone = profile.twint_phone if payable else None
+    has_slip = payable and bool(profile.iban)
 
     totals = _totals_rows(invoice, t)
     closing = _TABLE_GAP + len(totals) * 5
@@ -228,8 +231,8 @@ def _header(
         pdf.set_xy(115, y_right)
         pdf.cell(80, 5, f"{t['date']} {invoice.issue_date.strftime('%d.%m.%Y')}", align="R")
         y_right += 5
-    # Once paid, the invoice is a receipt: a due date would read as still owed.
-    if invoice.due_date and invoice.paid_at is None:
+    # Once paid or cancelled, a due date would read as still owed.
+    if invoice.due_date and invoice.status == InvoiceStatus.ISSUED:
         pdf.set_xy(115, y_right)
         pdf.cell(80, 5, f"{t['due']} {invoice.due_date.strftime('%d.%m.%Y')}", align="R")
         y_right += 5
