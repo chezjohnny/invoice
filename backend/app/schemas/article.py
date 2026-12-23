@@ -9,20 +9,25 @@ class ArticleBase(BaseModel):
     description: str = ""
     unit_price: Decimal = Field(ge=0)
     vat_rate_override: Decimal | None = Field(None, ge=0, le=1)
-    stock_quantity: int = 0
 
 
 class ArticleCreate(ArticleBase):
-    pass
+    stock_quantity: int = 0
 
 
 class ArticleUpdate(ArticleBase):
-    pass
+    """Without the stock: an edit form open while an invoice is issued would put
+    the articles it took back. ArticleStockUpdate sets it."""
+
+
+class ArticleStockUpdate(BaseModel):
+    stock_quantity: int
 
 
 class ArticleResponse(ArticleBase):
     id: uuid.UUID
     tenant_id: uuid.UUID
+    stock_quantity: int
     is_archived: bool
 
     model_config = ConfigDict(from_attributes=True)

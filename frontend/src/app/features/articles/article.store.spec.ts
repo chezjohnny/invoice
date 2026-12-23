@@ -4,7 +4,7 @@ import { TestBed } from '@angular/core/testing';
 import { ARTICLE_SERVICE, SalesPeriod } from '../../core/tokens/article-service.token';
 import { Page } from '../../core/models/page.model';
 import { Sort } from '../../shared/sort';
-import { Article, ArticleListItem, ArticleData } from './article.model';
+import { Article, ArticleListItem } from './article.model';
 import { ArticleStore } from './article.store';
 
 const ARTICLES: Article[] = [
@@ -47,9 +47,9 @@ describe('ArticleStore', () => {
             },
             salesYears: () => of([2026, 2025]),
             getAll: () => of([...articles]),
-            update: (id: string, data: ArticleData) => {
+            setStock: (id: string, stockQuantity: number) => {
               const idx = articles.findIndex((a) => a.id === id);
-              articles[idx] = { ...articles[idx], ...data };
+              articles[idx] = { ...articles[idx], stockQuantity };
               return of(articles[idx]);
             },
             exportCsv: (archived: boolean, period: SalesPeriod) => {

@@ -3,7 +3,7 @@ import { Observable, of, throwError } from 'rxjs';
 import { ArticleListParams, IArticleService } from '../../core/tokens/article-service.token';
 import { Page } from '../../core/models/page.model';
 import { sortItems } from '../../shared/sort';
-import { Article, ArticleListItem, ArticleData } from './article.model';
+import { Article, ArticleCreate, ArticleListItem, ArticleData } from './article.model';
 
 const MOCK_ARTICLES: Article[] = [
   {
@@ -94,13 +94,22 @@ export class MockArticleService implements IArticleService {
     return of({ ...this.articles.find((a) => a.id === id)! });
   }
 
-  create(data: ArticleData): Observable<Article> {
+  create(data: ArticleCreate): Observable<Article> {
     const article: Article = { ...data, id: crypto.randomUUID(), isArchived: false };
     this.articles.push(article);
     return of({ ...article });
   }
 
   update(id: string, data: ArticleData): Observable<Article> {
+    const { name, description, unitPrice, vatRateOverride } = data;
+    return this.patch(id, { name, description, unitPrice, vatRateOverride });
+  }
+
+  setStock(id: string, quantity: number): Observable<Article> {
+    return this.patch(id, { stockQuantity: quantity });
+  }
+
+  private patch(id: string, data: Partial<Article>): Observable<Article> {
     const index = this.articles.findIndex((a) => a.id === id);
     if (index === -1) return throwError(() => new Error(`Article ${id} not found`));
     this.articles[index] = { ...this.articles[index], ...data };

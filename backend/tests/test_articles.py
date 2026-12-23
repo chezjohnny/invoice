@@ -90,6 +90,32 @@ def test_update_article(client: TestClient, auth_headers: dict[str, str]):
     assert resp.json()["name"] == "Chardonnay"
 
 
+def test_editing_an_article_leaves_its_stock(
+    client: TestClient, auth_headers: dict[str, str], article_id: str
+):
+    """A form opened at 10, saved after 4 left: they must not come back."""
+    url = f"{ARTICLES}/{article_id}"
+    opened = client.get(url, headers=auth_headers).json()
+    client.post(
+        "/stock-withdrawals",
+        json={"article_id": article_id, "date": "2026-10-05", "quantity": 4, "reason": "loss"},
+        headers=auth_headers,
+    )
+    saved = client.put(url, json=opened | {"name": "Gamay"}, headers=auth_headers).json()
+    assert (saved["name"], saved["stock_quantity"]) == ("Gamay", 6)
+
+
+def test_counting_the_stock_changes_nothing_else(
+    client: TestClient, auth_headers: dict[str, str], article_id: str
+):
+    url = f"{ARTICLES}/{article_id}"
+    before = client.get(url, headers=auth_headers).json()
+    resp = client.patch(f"{url}/stock", json={"stock_quantity": 7}, headers=auth_headers)
+    assert resp.status_code == 200
+    assert resp.json() == before | {"stock_quantity": 7}
+    assert client.patch(f"{url}/stock", json={}, headers=auth_headers).status_code == 422
+
+
 def test_archive_article(client: TestClient, auth_headers: dict[str, str]):
     create = client.post(ARTICLES, json=ARTICLE_PAYLOAD, headers=auth_headers)
     article_id = create.json()["id"]
@@ -119,6 +145,7 @@ def test_article_tenant_isolation(
     for method, path in [
         ("GET", ""),
         ("PUT", ""),
+        ("PATCH", "/stock"),
         ("PATCH", "/archive"),
         ("PATCH", "/restore"),
     ]:
@@ -126,7 +153,7 @@ def test_article_tenant_isolation(
             method,
             f"{ARTICLES}/{article_id}{path}",
             headers=other_headers,
-            json=ARTICLE_PAYLOAD if method == "PUT" else None,
+            json=ARTICLE_PAYLOAD if path in ("", "/stock") and method != "GET" else None,
         )
         assert resp.status_code == 404, (method, path)
 

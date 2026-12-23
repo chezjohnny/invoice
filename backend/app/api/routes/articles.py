@@ -16,7 +16,13 @@ from app.models.article import Article
 from app.models.invoice import Invoice, InvoiceLine, InvoiceStatus
 from app.models.stock_withdrawal import StockWithdrawal
 from app.models.tenant import User
-from app.schemas.article import ArticleCreate, ArticleListItem, ArticleResponse, ArticleUpdate
+from app.schemas.article import (
+    ArticleCreate,
+    ArticleListItem,
+    ArticleResponse,
+    ArticleStockUpdate,
+    ArticleUpdate,
+)
 from app.schemas.common import PagedResponse
 
 router = APIRouter(prefix="/articles", tags=["articles"])
@@ -191,6 +197,21 @@ def update_article(
     article = _get_article(article_id, current_user.tenant_id, db)
     for field, value in body.model_dump().items():
         setattr(article, field, value)
+    db.commit()
+    db.refresh(article)
+    return article
+
+
+@router.patch("/{article_id}/stock", response_model=ArticleResponse)
+def count_stock(
+    article_id: uuid.UUID,
+    body: ArticleStockUpdate,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> Article:
+    """The quantity counted in an inventory replaces the stock; nothing else changes."""
+    article = _get_article(article_id, current_user.tenant_id, db)
+    article.stock_quantity = body.stock_quantity
     db.commit()
     db.refresh(article)
     return article

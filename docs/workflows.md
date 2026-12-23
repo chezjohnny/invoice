@@ -171,7 +171,9 @@ exports the archived articles (`articles-archived-2025-Q2.csv`).
 
 **In the app**
 
-*Articles* → *New article* → name, price, VAT, stock quantity.
+*Articles* → *New article* → name, price, VAT, stock quantity. The stock is only
+set here: editing the article later leaves it alone, and the inventory corrects
+it (workflow 7).
 
 **Gaps**
 

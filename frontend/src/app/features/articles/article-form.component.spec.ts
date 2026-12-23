@@ -1,12 +1,12 @@
 import { provideZonelessChangeDetection } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { ArticleData } from './article.model';
+import { ArticleCreate } from './article.model';
 import { ArticleFormComponent } from './article-form.component';
 import { provideFormErrorClasses } from '../../shared/form-errors';
 
 describe('ArticleFormComponent', () => {
   let fixture: ComponentFixture<ArticleFormComponent>;
-  let saved: ArticleData[];
+  let saved: ArticleCreate[];
   const field = (id: string) => fixture.nativeElement.querySelector(`#${id}`) as HTMLInputElement;
 
   beforeEach(async () => {
@@ -44,9 +44,10 @@ describe('ArticleFormComponent', () => {
     await type('article-name', ' Pinot Noir ');
     await type('article-price', '24.5');
     await type('article-vat', '3.7');
+    await type('article-stock', '60');
     await save();
     expect(saved).toEqual([
-      { name: 'Pinot Noir', description: '', unitPrice: 24.5, vatRateOverride: 0.037, stockQuantity: 0 },
+      { name: 'Pinot Noir', description: '', unitPrice: 24.5, vatRateOverride: 0.037, stockQuantity: 60 },
     ]);
   });
 
@@ -65,7 +66,8 @@ describe('ArticleFormComponent', () => {
     });
     await fixture.whenStable();
     expect(field('article-vat').value).toBe('3.7');
+    expect(field('article-stock')).toBeNull(); // corrected in the inventory
     await save();
-    expect(saved[0]).toMatchObject({ name: 'Chasselas', unitPrice: 12, vatRateOverride: 0.037, stockQuantity: 5 });
+    expect(saved[0]).toMatchObject({ name: 'Chasselas', unitPrice: 12, vatRateOverride: 0.037 });
   });
 });

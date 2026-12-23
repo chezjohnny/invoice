@@ -15,5 +15,8 @@ export interface ArticleListItem extends Article {
   withdrawnQuantity: number;
 }
 
-/** What a form edits: everything but the id and the archived flag. */
-export type ArticleData = Omit<Article, 'id' | 'isArchived'>;
+/** What the form edits. Not the stock: an invoice may take some meanwhile. */
+export type ArticleData = Omit<Article, 'id' | 'isArchived' | 'stockQuantity'>;
+
+/** A new article comes with its initial stock. */
+export type ArticleCreate = ArticleData & Pick<Article, 'stockQuantity'>;

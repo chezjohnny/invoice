@@ -7,7 +7,7 @@ import { FieldErrorComponent } from '../../shared/components/field-error.compone
 import { FormActionsComponent } from '../../shared/components/form-actions.component';
 import { percent, requiredText } from '../../shared/form-errors';
 import { percentOf, rateOf } from '../../shared/percent';
-import { Article, ArticleData } from './article.model';
+import { Article, ArticleCreate } from './article.model';
 
 interface ArticleModel {
   name: string;
@@ -15,6 +15,7 @@ interface ArticleModel {
   unitPrice: number | null;
   /** 8.1 for 8.1 %; null: the company's rate. */
   vatPercent: number | null;
+  /** The initial stock, for a new article only: the inventory corrects it later. */
   stockQuantity: number | null;
 }
 
@@ -52,11 +53,13 @@ interface ArticleModel {
           </div>
         </div>
 
-        <div>
-          <label class="fieldset-label" for="article-stock">{{ t().articles.stockLabel }}</label>
-          <input id="article-stock" class="input w-full sm:max-w-40" type="number" step="1" [formField]="articleForm.stockQuantity" />
-          <app-field-error [field]="articleForm.stockQuantity" />
-        </div>
+        @if (!article()) {
+          <div>
+            <label class="fieldset-label" for="article-stock">{{ t().articles.stockLabel }}</label>
+            <input id="article-stock" class="input w-full sm:max-w-40" type="number" step="1" [formField]="articleForm.stockQuantity" />
+            <app-field-error [field]="articleForm.stockQuantity" />
+          </div>
+        }
       </fieldset>
 
       <app-form-actions [busy]="busy()" (cancelled)="cancelled.emit()" />
@@ -66,7 +69,7 @@ interface ArticleModel {
 export class ArticleFormComponent {
   readonly article = input<Article | null>(null);
   readonly busy = input(false);
-  readonly saved = output<ArticleData>();
+  readonly saved = output<ArticleCreate>();
   readonly cancelled = output<void>();
 
   protected readonly t = inject(I18nService).T;

@@ -4,7 +4,7 @@ import { EMPTY, Observable, expand, map, reduce } from 'rxjs';
 import { ArticleListParams, IArticleService, SalesPeriod } from '../../core/tokens/article-service.token';
 import { Page, PageDto, toPage } from '../../core/models/page.model';
 import { withSort } from '../../shared/sort';
-import { Article, ArticleListItem, ArticleData } from './article.model';
+import { Article, ArticleCreate, ArticleListItem, ArticleData } from './article.model';
 
 interface ArticleDto {
   id: string;
@@ -73,12 +73,18 @@ export class HttpArticleService implements IArticleService {
     return this.http.get<ArticleDto>(`/api/articles/${id}`).pipe(map(this.toArticle));
   }
 
-  create(data: ArticleData): Observable<Article> {
-    return this.http.post<ArticleDto>('/api/articles', this.toDto(data)).pipe(map(this.toArticle));
+  create(data: ArticleCreate): Observable<Article> {
+    const body = { ...this.toDto(data), stock_quantity: data.stockQuantity };
+    return this.http.post<ArticleDto>('/api/articles', body).pipe(map(this.toArticle));
   }
 
   update(id: string, data: ArticleData): Observable<Article> {
     return this.http.put<ArticleDto>(`/api/articles/${id}`, this.toDto(data)).pipe(map(this.toArticle));
+  }
+
+  setStock(id: string, quantity: number): Observable<Article> {
+    return this.http.patch<ArticleDto>(`/api/articles/${id}/stock`, { stock_quantity: quantity })
+      .pipe(map(this.toArticle));
   }
 
   archive(id: string): Observable<void> {
@@ -107,7 +113,6 @@ export class HttpArticleService implements IArticleService {
       description: data.description,
       unit_price: data.unitPrice.toFixed(2),
       vat_rate_override: data.vatRateOverride,
-      stock_quantity: data.stockQuantity,
     };
   }
 }

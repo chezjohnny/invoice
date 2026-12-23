@@ -8,7 +8,7 @@ import { EditorPageComponent } from '../../shared/components/editor-page.compone
 import { ARTICLE_SERVICE } from '../../core/tokens/article-service.token';
 import { injectEditorExit } from '../../shared/editor-exit';
 import { ArticleFormComponent } from './article-form.component';
-import { ArticleData } from './article.model';
+import { ArticleCreate } from './article.model';
 
 
 /** Full page to create (`/articles/new`) or edit (`/articles/:id/edit`) an article. */
@@ -37,7 +37,7 @@ export class ArticleEditorComponent {
   protected readonly saving = signal(false);
 
   /** Saves, then leaves; a second click while saving is ignored (exhaustMap). */
-  protected readonly save = rxMethod<ArticleData>(
+  protected readonly save = rxMethod<ArticleCreate>(
     exhaustMap((data) => {
       this.saving.set(true);
       const saved = this.articleId

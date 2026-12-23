@@ -82,20 +82,15 @@ export const ArticleStore = signalStore(
        * as soon as it is typed (mergeMap).
        */
       countStock: rxMethod<StockCount>(
-        mergeMap(({ article, quantity }) => {
-          const { name, description, unitPrice, vatRateOverride } = article;
-          return service.update(article.id, {
-            name, description, unitPrice, vatRateOverride, stockQuantity: quantity,
-          }).pipe(
-            tapResponse({
-              next: (saved) => patchState(store, {
-                items: store.items().map((a) => (a.id === article.id ? { ...a, stockQuantity: saved.stockQuantity } : a)),
-                counted: [...store.counted(), article.id],
-              }),
-              error: () => undefined,
+        mergeMap(({ article, quantity }) => service.setStock(article.id, quantity).pipe(
+          tapResponse({
+            next: (saved) => patchState(store, {
+              items: store.items().map((a) => (a.id === article.id ? { ...a, stockQuantity: saved.stockQuantity } : a)),
+              counted: [...store.counted(), article.id],
             }),
-          );
-        }),
+            error: () => undefined,
+          }),
+        )),
       ),
       /** What is listed (active or archived) over the sales period, named like the API's file. */
       exportCsv: rxMethod<void>(
