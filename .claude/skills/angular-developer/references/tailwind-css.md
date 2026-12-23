@@ -2,7 +2,7 @@
 
 Tailwind CSS is a utility-first CSS framework that integrates seamlessly with Angular.
 
-**CRITICAL AGENT GUIDANCE: ALWAYS focus on Tailwind CSS v4 practices. DO NOT revert to old Tailwind v3 patterns (like creating `tailwind.config.js` with `@tailwind` directives) as this will break the application build. Modern Angular projects use Tailwind v4.**
+Use Tailwind CSS v4 practices: modern Angular projects use v4, and v3 patterns (a `tailwind.config.js` with `@tailwind` directives) break its build.
 
 ## Automated Setup (Recommended)
 

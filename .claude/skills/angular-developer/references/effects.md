@@ -12,8 +12,7 @@ Effects are intended for syncing signal state to imperative, non-signal APIs.
 - Syncing state to `localStorage` or `sessionStorage`.
 - Performing custom rendering to a `<canvas>` or 3rd-party charting library.
 
-**CRITICAL RULE: DO NOT use effects to propagate state.**
-If you find yourself using `.set()` or `.update()` on a signal _inside_ an effect to keep two signals in sync, you are making a mistake. This causes `ExpressionChangedAfterItHasBeenChecked` errors and infinite loops. **Always use `computed()` or `linkedSignal()` for state derivation.**
+**Don't use effects to propagate state.** Calling `.set()` or `.update()` on a signal inside an effect to keep two signals in sync causes `ExpressionChangedAfterItHasBeenChecked` errors and infinite loops; derive state with `computed()` or `linkedSignal()` instead.
 
 ## Basic Usage
 
