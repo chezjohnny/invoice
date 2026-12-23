@@ -51,6 +51,16 @@ describe('ArticleFormComponent', () => {
     ]);
   });
 
+  it('refuses a price under the cent rather than rounding it', async () => {
+    await type('article-name', 'Pinot Noir');
+    await type('article-price', '24.505');
+    await save();
+    expect(saved).toEqual([]);
+    await type('article-price', '24.55');
+    await save();
+    expect(saved[0].unitPrice).toBe(24.55);
+  });
+
   it('refuses a VAT rate over 100 %', async () => {
     await type('article-name', 'Pinot Noir');
     await type('article-price', '24.5');

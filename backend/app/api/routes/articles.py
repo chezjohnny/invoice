@@ -1,6 +1,6 @@
 import uuid
 from datetime import date
-from typing import Literal
+from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 from sqlalchemy import ScalarSelect, extract, func, select
@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 
 from app.api.crud import get_owned, set_archived
 from app.api.deps import get_current_user
+from app.api.paging import Page, PerPage
 from app.api.responses import csv_response
 from app.api.sorting import SortColumn, SortOrder, sort_clauses
 from app.core.database import get_db
@@ -30,6 +31,9 @@ router = APIRouter(prefix="/articles", tags=["articles"])
 # Same rule as the stock: an issued invoice consumes it, a cancelled one gives it back.
 _SOLD_STATUSES = (InvoiceStatus.ISSUED, InvoiceStatus.PAID)
 
+# Not 9999: a period ends on the first day of the next year.
+SalesYear = Annotated[int | None, Query(ge=1900, le=9998)]
+
 ArticleSort = Literal[
     "name",
     "description",
@@ -45,12 +49,12 @@ ArticleSort = Literal[
 def list_articles(
     search: str = Query(""),
     archived: bool = Query(False),
-    sales_year: int | None = Query(None, ge=1900, le=9999),
+    sales_year: SalesYear = None,
     sales_quarter: int | None = Query(None, ge=1, le=4),
     sort: ArticleSort | None = Query(None),
     order: SortOrder = Query("asc"),
-    page: int = Query(1, ge=1),
-    per_page: int = Query(20, ge=1, le=100),
+    page: Page = 1,
+    per_page: PerPage = 20,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> PagedResponse[ArticleListItem]:
@@ -119,7 +123,7 @@ def list_sales_years(
 @router.get("/export.csv")
 def export_articles_csv(
     archived: bool = Query(False),
-    sales_year: int | None = Query(None, ge=1900, le=9999),
+    sales_year: SalesYear = None,
     sales_quarter: int | None = Query(None, ge=1, le=4),
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),

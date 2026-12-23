@@ -4,6 +4,7 @@ import { I18nService } from '../../core/i18n/i18n.service';
 import { inputValue } from '../../shared/events';
 import { NaturalDatePipe } from '../../shared/date.pipe';
 import { IconComponent } from '../../shared/components/icon.component';
+import { localIsoDate } from '../../shared/dates';
 import { Invoice, PAYMENT_METHODS, PaymentMethod } from './invoice.model';
 
 /** Expanded detail of an invoice row: its payment and reminders, its lines, then its internal notes. */
@@ -36,7 +37,7 @@ import { Invoice, PAYMENT_METHODS, PaymentMethod } from './invoice.model';
           @if (invoice().status === 'paid') {
             <label class="input input-sm w-auto">
               <span class="label">{{ t().invoices.paymentDate }}</span>
-              <input type="date" [value]="invoice().paidAt ?? ''" (change)="onPaymentDate($event)" />
+              <input type="date" [attr.max]="today" [value]="invoice().paidAt ?? ''" (change)="onPaymentDate($event)" />
             </label>
           }
         </div>
@@ -120,6 +121,7 @@ export class InvoiceLinesComponent {
   readonly reminderPdf = output<number>();
 
   protected readonly paymentMethods = PAYMENT_METHODS;
+  protected readonly today = localIsoDate();
 
   protected readonly t = inject(I18nService).T;
 

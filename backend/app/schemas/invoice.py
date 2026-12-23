@@ -1,11 +1,22 @@
 import uuid
 from datetime import date
 from decimal import Decimal
-from typing import Self
+from typing import Annotated, Self
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import AfterValidator, BaseModel, ConfigDict, Field, model_validator
 
 from app.models.invoice import InvoiceStatus, PaymentMethod
+from app.schemas.common import Price, Quantity
+
+
+def _not_in_the_future(day: date) -> date:
+    if day > date.today():
+        raise ValueError("A payment cannot be dated in the future")
+    return day
+
+
+# May well come before the issue date: a sale paid first, and entered later.
+PaymentDate = Annotated[date, AfterValidator(_not_in_the_future)]
 
 
 class InvoiceLineBase(BaseModel):
@@ -13,8 +24,8 @@ class InvoiceLineBase(BaseModel):
     description_snapshot: str
     # Bounded: a negative amount makes an invalid QR-bill, a negative quantity
     # would put stock back on issue.
-    quantity: int = Field(1, ge=1)
-    unit_price_snapshot: Decimal = Field(ge=0)
+    quantity: Quantity = 1
+    unit_price_snapshot: Price
     vat_rate_snapshot: Decimal | None = Field(None, ge=0, le=1)
     offered: bool = False
 
@@ -59,12 +70,12 @@ class InvoiceUpdate(InvoiceBase):
 class InvoicePayment(BaseModel):
     """Optional details of a payment; without them it is paid today, as planned."""
 
-    paid_at: date | None = None
+    paid_at: PaymentDate | None = None
     payment_method: PaymentMethod | None = None
 
 
 class InvoicePaymentDateUpdate(BaseModel):
-    paid_at: date
+    paid_at: PaymentDate
 
 
 class InvoicePaymentMethodUpdate(BaseModel):

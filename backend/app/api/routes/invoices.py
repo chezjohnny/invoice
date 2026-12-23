@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session, selectinload
 
 from app.api.crud import get_owned, get_profile
 from app.api.deps import get_current_user
+from app.api.paging import Page, PerPage
 from app.api.sorting import SortColumn, SortOrder, sort_clauses
 from app.core.database import get_db
 from app.core.search import contains, matches_words
@@ -42,8 +43,8 @@ def list_invoices(
     customer_id: uuid.UUID | None = Query(None),
     sort: InvoiceSort | None = Query(None),
     order: SortOrder = Query("asc"),
-    page: int = Query(1, ge=1),
-    per_page: int = Query(20, ge=1, le=100),
+    page: Page = 1,
+    per_page: PerPage = 20,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> PagedResponse[InvoiceResponse]:
@@ -177,6 +178,10 @@ def issue_invoice(
     invoice = _load_invoice(invoice_id, current_user.tenant_id, db)
     if invoice.status != InvoiceStatus.DRAFT:
         raise HTTPException(status.HTTP_409_CONFLICT, "Only draft invoices can be issued")
+    if not invoice.lines:
+        raise HTTPException(
+            status.HTTP_422_UNPROCESSABLE_CONTENT, "An invoice without any line cannot be issued"
+        )
 
     profile = get_profile(db, current_user.tenant_id)
     if not profile.is_complete:

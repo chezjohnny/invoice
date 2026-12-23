@@ -3,9 +3,9 @@ import { FormValueControl, transformedValue } from '@angular/forms/signals';
 
 const DECIMAL = /^-?(\d+([.,]\d*)?|[.,]\d+)$/;
 
-/** "12,50", "12.5", "1'250.50" → a number; "" → null; anything else → undefined. */
+/** "12,50", "12.5", "1'250.50", "1’250.50" (as the app writes it) → a number; "" → null; anything else → undefined. */
 export function parseDecimal(text: string): number | null | undefined {
-  const compact = text.replace(/[\s']/g, '');
+  const compact = text.replace(/[\s'’]/g, '');
   if (compact === '') return null;
   return DECIMAL.test(compact) ? Number(compact.replace(',', '.')) : undefined;
 }

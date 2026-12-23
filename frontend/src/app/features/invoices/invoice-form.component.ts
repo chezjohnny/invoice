@@ -9,7 +9,7 @@ import { FieldErrorComponent } from '../../shared/components/field-error.compone
 import { DecimalInputDirective } from '../../shared/decimal-input.directive';
 import { FormActionsComponent } from '../../shared/components/form-actions.component';
 import { IconComponent } from '../../shared/components/icon.component';
-import { integer, percent, showsError } from '../../shared/form-errors';
+import { cents, integer, percent, showsError } from '../../shared/form-errors';
 import { searchKey } from '../../shared/search-key';
 import { ArticlePickerComponent } from '../articles/article-picker.component';
 import { percentOf, rateOf } from '../../shared/percent';
@@ -338,6 +338,7 @@ export class InvoiceFormComponent {
         integer(line.quantity);
         required(line.unitPriceSnapshot);
         min(line.unitPriceSnapshot, 0);
+        cents(line.unitPriceSnapshot);
         percent(line.vatPercent, invalidPercent);
       });
     },

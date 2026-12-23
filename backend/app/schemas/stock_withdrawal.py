@@ -4,12 +4,13 @@ import uuid
 from pydantic import BaseModel, ConfigDict, Field
 
 from app.models.stock_withdrawal import StockWithdrawalReason
+from app.schemas.common import Quantity
 
 
 class StockWithdrawalCreate(BaseModel):
     article_id: uuid.UUID
     date: dt.date
-    quantity: int = Field(ge=1)
+    quantity: Quantity
     reason: StockWithdrawalReason
     note: str = Field("", max_length=500)
 

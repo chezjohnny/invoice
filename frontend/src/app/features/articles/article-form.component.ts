@@ -5,7 +5,7 @@ import { AutofocusDirective } from '../../shared/autofocus.directive';
 import { DecimalInputDirective } from '../../shared/decimal-input.directive';
 import { FieldErrorComponent } from '../../shared/components/field-error.component';
 import { FormActionsComponent } from '../../shared/components/form-actions.component';
-import { percent, requiredText } from '../../shared/form-errors';
+import { cents, percent, requiredText } from '../../shared/form-errors';
 import { percentOf, rateOf } from '../../shared/percent';
 import { Article, ArticleCreate } from './article.model';
 
@@ -91,6 +91,7 @@ export class ArticleFormComponent {
       requiredText(path.name, () => this.t().articles.nameRequired);
       required(path.unitPrice, { message: () => this.t().articles.priceRequired });
       min(path.unitPrice, 0, { message: () => this.t().articles.pricePositive });
+      cents(path.unitPrice, () => this.t().articles.priceCents);
       percent(path.vatPercent, () => this.t().common.invalidPercent);
     },
     {

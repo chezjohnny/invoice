@@ -326,7 +326,7 @@ def test_invoice_payment_method(client: TestClient, auth_headers: dict[str, str]
 
 
 def test_list_invoices(client: TestClient, auth_headers: dict[str, str], customer_id: str):
-    client.post(INVOICES, json={"customer_id": customer_id, "lines": []}, headers=auth_headers)
+    client.post(INVOICES, json={"customer_id": customer_id, "lines": [LINE]}, headers=auth_headers)
     resp = client.get(INVOICES, headers=auth_headers)
     assert resp.status_code == 200
     assert len(resp.json()["items"]) == 1
@@ -339,10 +339,10 @@ def test_invoice_history_newest_first(
     db_session: Session,
 ):
     older = client.post(
-        INVOICES, json={"customer_id": customer_id, "lines": []}, headers=auth_headers
+        INVOICES, json={"customer_id": customer_id, "lines": [LINE]}, headers=auth_headers
     )
     newer = client.post(
-        INVOICES, json={"customer_id": customer_id, "lines": []}, headers=auth_headers
+        INVOICES, json={"customer_id": customer_id, "lines": [LINE]}, headers=auth_headers
     )
     db_session.execute(
         update(Invoice)
@@ -371,10 +371,10 @@ def test_history_orders_by_issue_date_before_creation(
     db_session: Session,
 ):
     older = client.post(
-        INVOICES, json={"customer_id": customer_id, "lines": []}, headers=auth_headers
+        INVOICES, json={"customer_id": customer_id, "lines": [LINE]}, headers=auth_headers
     )
     newer = client.post(
-        INVOICES, json={"customer_id": customer_id, "lines": []}, headers=auth_headers
+        INVOICES, json={"customer_id": customer_id, "lines": [LINE]}, headers=auth_headers
     )
     # Created together (as imported invoices were): the issue date decides.
     created_at = datetime(2026, 9, 29, 17, 36, 42)
@@ -562,7 +562,7 @@ def test_pay_invoice(
     client: TestClient, auth_headers: dict[str, str], customer_id: str, complete_profile: None
 ):
     create = client.post(
-        INVOICES, json={"customer_id": customer_id, "lines": []}, headers=auth_headers
+        INVOICES, json={"customer_id": customer_id, "lines": [LINE]}, headers=auth_headers
     )
     invoice_id = create.json()["id"]
     client.post(f"{INVOICES}/{invoice_id}/issue", headers=auth_headers)
@@ -579,7 +579,7 @@ def test_update_payment_date(
     complete_profile: None,
 ):
     create = client.post(
-        INVOICES, json={"customer_id": customer_id, "lines": []}, headers=auth_headers
+        INVOICES, json={"customer_id": customer_id, "lines": [LINE]}, headers=auth_headers
     )
     invoice_id = create.json()["id"]
     client.post(f"{INVOICES}/{invoice_id}/issue", headers=auth_headers)
@@ -691,7 +691,7 @@ def test_update_payment_method(
 
 def test_cancel_draft(client: TestClient, auth_headers: dict[str, str], customer_id: str):
     create = client.post(
-        INVOICES, json={"customer_id": customer_id, "lines": []}, headers=auth_headers
+        INVOICES, json={"customer_id": customer_id, "lines": [LINE]}, headers=auth_headers
     )
     invoice_id = create.json()["id"]
     resp = client.post(f"{INVOICES}/{invoice_id}/cancel", headers=auth_headers)
@@ -727,7 +727,7 @@ def test_cancel_issued(
     client: TestClient, auth_headers: dict[str, str], customer_id: str, complete_profile: None
 ):
     create = client.post(
-        INVOICES, json={"customer_id": customer_id, "lines": []}, headers=auth_headers
+        INVOICES, json={"customer_id": customer_id, "lines": [LINE]}, headers=auth_headers
     )
     invoice_id = create.json()["id"]
     client.post(f"{INVOICES}/{invoice_id}/issue", headers=auth_headers)
@@ -902,6 +902,27 @@ def test_pdf_shows_payment_date_once_paid(
     assert "Paid by bank transfer on 12.03.2026" in english
 
 
+@pytest.mark.usefixtures("complete_profile")
+def test_an_empty_invoice_is_not_issued(
+    client: TestClient, auth_headers: dict[str, str], make_invoice: MakeInvoice
+):
+    url = f"{INVOICES}/{make_invoice(lines=[])['id']}"
+    assert client.post(f"{url}/issue", headers=auth_headers).status_code == 422
+    assert client.get(url, headers=auth_headers).json()["status"] == "draft"
+
+
+@pytest.mark.usefixtures("complete_profile")
+def test_a_payment_is_not_dated_in_the_future(
+    client: TestClient, auth_headers: dict[str, str], make_invoice: MakeInvoice
+):
+    url = f"{INVOICES}/{make_invoice('issue')['id']}"
+    tomorrow = {"paid_at": (date.today() + timedelta(days=1)).isoformat()}
+    assert client.post(f"{url}/pay", json=tomorrow, headers=auth_headers).status_code == 422
+    client.post(f"{url}/pay", headers=auth_headers)
+    resp = client.patch(f"{url}/payment-date", json=tomorrow, headers=auth_headers)
+    assert resp.status_code == 422
+
+
 @pytest.mark.parametrize(
     ("steps", "fields", "payable"),
     [
@@ -1037,7 +1058,7 @@ def test_invoice_tenant_isolation(
         ("GET", "/reminders/1/pdf"),
     ]:
         body = {
-            "PUT": {"customer_id": customer_id, "lines": []},
+            "PUT": {"customer_id": customer_id, "lines": [LINE]},
             "PATCH": {"paid_at": "2026-01-01", "payment_method": "cash"},
         }.get(method)
         resp = client.request(
@@ -1051,7 +1072,7 @@ def test_invoice_tenant_isolation(
     # Nor can another tenant bill this tenant's customer or article.
     other_line = {**LINE, "article_id": article_id}
     resp = client.post(
-        INVOICES, json={"customer_id": customer_id, "lines": []}, headers=other_headers
+        INVOICES, json={"customer_id": customer_id, "lines": [LINE]}, headers=other_headers
     )
     assert resp.status_code == 400
     own_customer = client.post(
@@ -1265,7 +1286,9 @@ def test_actions_refused_in_the_wrong_status(
     invoice_id = make_invoice(*steps)["id"]
     url = f"{INVOICES}/{invoice_id}"
     if action == "PUT":
-        resp = client.put(url, json={"customer_id": customer_id, "lines": []}, headers=auth_headers)
+        resp = client.put(
+            url, json={"customer_id": customer_id, "lines": [LINE]}, headers=auth_headers
+        )
     elif action == "payment-date":
         resp = client.patch(
             f"{url}/payment-date", json={"paid_at": "2026-01-01"}, headers=auth_headers

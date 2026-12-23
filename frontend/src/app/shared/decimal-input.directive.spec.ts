@@ -5,8 +5,8 @@ import { DecimalInputDirective, parseDecimal } from './decimal-input.directive';
 
 describe('parseDecimal', () => {
   it('reads a comma or a point, and Swiss thousands', () => {
-    expect(['12,50', '12.5', ' 12,5 ', ",5", "1'250.50", '1 250,50'].map(parseDecimal))
-      .toEqual([12.5, 12.5, 12.5, 0.5, 1250.5, 1250.5]);
+    expect(['12,50', '12.5', ' 12,5 ', ",5", "1'250.50", '1’250.50', '1 250,50'].map(parseDecimal))
+      .toEqual([12.5, 12.5, 12.5, 0.5, 1250.5, 1250.5, 1250.5]);
     expect(parseDecimal('')).toBeNull();
   });
 

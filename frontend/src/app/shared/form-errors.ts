@@ -31,6 +31,16 @@ export function percent(path: SchemaPath<number | null>, message: LogicFn<number
   max(path, 100, { message });
 }
 
+/** An amount to the cent; empty is left to required(). */
+export function cents(path: SchemaPath<number | null>, message?: LogicFn<number | null, string>): void {
+  validate(path, (context) => {
+    const value = context.value();
+    return value == null || Number(value.toFixed(2)) === value
+      ? undefined
+      : { kind: 'cents', message: message?.(context) };
+  });
+}
+
 /** A whole number; empty is left to required(). */
 export function integer(path: SchemaPath<number | null>, message?: LogicFn<number | null, string>): void {
   validate(path, (context) => {

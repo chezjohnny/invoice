@@ -23,12 +23,28 @@ ARTICLE_PAYLOAD = {
 }
 
 
-@pytest.mark.parametrize("change", [{"unit_price": "-1.00"}, {"vat_rate_override": "1.2"}])
-def test_article_price_and_vat_are_bounded(
+@pytest.mark.parametrize(
+    "change",
+    [
+        {"unit_price": "-1.00"},
+        {"unit_price": "1.005"},
+        {"vat_rate_override": "1.2"},
+        {"name": "  "},
+        {"stock_quantity": 10**20},
+    ],
+)
+def test_article_fields_are_bounded(
     client: TestClient, auth_headers: dict[str, str], change: dict[str, str]
 ):
     resp = client.post(ARTICLES, json=ARTICLE_PAYLOAD | change, headers=auth_headers)
     assert resp.status_code == 422
+
+
+@pytest.mark.parametrize("params", [{"page": 10**20}, {"sales_year": 9999}])
+def test_list_parameters_are_bounded(
+    client: TestClient, auth_headers: dict[str, str], params: dict[str, int]
+):
+    assert client.get(ARTICLES, params=params, headers=auth_headers).status_code == 422
 
 
 def test_create_article(client: TestClient, auth_headers: dict[str, str]):

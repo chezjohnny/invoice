@@ -1,27 +1,35 @@
 import uuid
 from decimal import Decimal
+from typing import Annotated
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints
+
+from app.schemas.common import Price, Stock
 
 
 class ArticleBase(BaseModel):
     name: str
     description: str = ""
-    unit_price: Decimal = Field(ge=0)
+    unit_price: Decimal
     vat_rate_override: Decimal | None = Field(None, ge=0, le=1)
 
 
-class ArticleCreate(ArticleBase):
-    stock_quantity: int = 0
+class ArticleInput(ArticleBase):
+    name: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
+    unit_price: Price
 
 
-class ArticleUpdate(ArticleBase):
+class ArticleCreate(ArticleInput):
+    stock_quantity: Stock = 0
+
+
+class ArticleUpdate(ArticleInput):
     """Without the stock: an edit form open while an invoice is issued would put
     the articles it took back. ArticleStockUpdate sets it."""
 
 
 class ArticleStockUpdate(BaseModel):
-    stock_quantity: int
+    stock_quantity: Stock
 
 
 class ArticleResponse(ArticleBase):

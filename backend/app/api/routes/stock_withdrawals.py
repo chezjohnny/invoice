@@ -7,6 +7,7 @@ from sqlalchemy.orm import Session
 
 from app.api.crud import get_owned
 from app.api.deps import get_current_user
+from app.api.paging import Page, PerPage
 from app.api.sorting import SortColumn, SortOrder, sort_clauses
 from app.core.database import get_db
 from app.core.search import contains, matches_words
@@ -29,8 +30,8 @@ def list_stock_withdrawals(
     article_id: uuid.UUID | None = Query(None),
     sort: StockWithdrawalSort | None = Query(None),
     order: SortOrder = Query("asc"),
-    page: int = Query(1, ge=1),
-    per_page: int = Query(20, ge=1, le=100),
+    page: Page = 1,
+    per_page: PerPage = 20,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> PagedResponse[StockWithdrawalResponse]:
