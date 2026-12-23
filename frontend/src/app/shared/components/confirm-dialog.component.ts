@@ -13,7 +13,7 @@ import { I18nService } from '../../core/i18n/i18n.service';
         <p class="py-4 text-sm text-base-content/70">{{ message() }}</p>
         <div class="modal-action">
           <button type="button" class="btn btn-ghost" (click)="cancelled.emit()">
-            {{ t().common.cancel }}
+            {{ cancelLabel() ?? t().common.cancel }}
           </button>
           <button type="button" class="btn" [class]="confirmClass()" (click)="confirmed.emit()">
             {{ confirmLabel() }}
@@ -31,6 +31,8 @@ export class ConfirmDialogComponent {
   readonly confirmLabel = input.required<string>();
   /** Red by default: most confirmations guard a destructive action. */
   readonly confirmClass = input('btn-error');
+  /** "Cancel" by default: to reword when the action itself is a cancellation. */
+  readonly cancelLabel = input<string>();
   readonly confirmed = output<void>();
   readonly cancelled = output<void>();
 

@@ -9,7 +9,8 @@ supports them. For each workflow:
 
 Every form (invoice, customer, article, stock withdrawal) opens on a page of
 its own: full screen on mobile, buttons pinned at the bottom, and the phone's
-back button cancels. Only confirmations (payment, reminder, deletion) stay
+back button cancels. Only confirmations (payment, reminder, cancellation,
+deletion) stay
 dialogs.
 
 The labels quoted below are those of the English interface; the French one
@@ -294,12 +295,12 @@ None.
 
 **In the app**
 
-*Invoices* (or the customer page) → *Cancel invoice* icon on the row, at once,
-without confirmation:
+*Invoices* (or the customer page) → *Cancel invoice* icon on the row:
 
-- an **issued** invoice stays in the list, cancelled, with its number; its
-  articles go back into the stock;
-- a cancelled **draft** can then be deleted (*Delete the cancelled draft*): it
+- an **issued** invoice asks for a confirmation, as nothing brings it back. It
+  stays in the list, cancelled, with its number; its articles go back into the
+  stock;
+- a **draft** is cancelled at once. It can then be deleted (*Delete the cancelled draft*): it
   had no number. An issued invoice is never deleted.
 
 **Gaps**

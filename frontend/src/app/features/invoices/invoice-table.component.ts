@@ -15,7 +15,7 @@ import { PayDialogComponent, PaymentRequest } from './pay-dialog.component';
 
 /**
  * The invoices of the page's InvoiceStore: rows that expand to their lines,
- * their actions, the pager, and the pay / reminder / delete dialogs. Shared by
+ * their actions, the pager, and the pay / reminder / cancel / delete dialogs. Shared by
  * the invoice list and the customer's page.
  */
 @Component({
@@ -76,7 +76,7 @@ import { PayDialogComponent, PaymentRequest } from './pay-dialog.component';
                   <td class="col-fit" (click)="$event.stopPropagation()">
                     <app-invoice-actions [invoice]="inv"
                       (edit)="edit(inv)" (pay)="pendingPayment.set(inv)" (remind)="pendingReminder.set(inv)"
-                      (cancelInvoice)="store.cancel(inv.id)" (pdf)="store.downloadPdf(inv)"
+                      (cancelInvoice)="cancel(inv)" (pdf)="store.downloadPdf(inv)"
                       (delete)="pendingDelete.set(inv)" />
                   </td>
                 </tr>
@@ -120,6 +120,16 @@ import { PayDialogComponent, PaymentRequest } from './pay-dialog.component';
         (cancelled)="pendingReminder.set(null)" />
     }
 
+    @if (pendingCancel(); as invoice) {
+      <app-confirm-dialog
+        [title]="t().invoices.cancelInvoice"
+        [message]="cancelMessage(invoice)"
+        [confirmLabel]="t().invoices.cancelInvoice"
+        [cancelLabel]="t().invoices.keepInvoice"
+        (confirmed)="onCancelConfirmed(invoice)"
+        (cancelled)="pendingCancel.set(null)" />
+    }
+
     @if (pendingDelete(); as invoice) {
       <app-confirm-dialog
         [title]="t().invoices.deleteTitle"
@@ -153,6 +163,7 @@ export class InvoiceTableComponent {
   });
   protected readonly pendingPayment = signal<Invoice | null>(null);
   protected readonly pendingReminder = signal<Invoice | null>(null);
+  protected readonly pendingCancel = signal<Invoice | null>(null);
   protected readonly pendingDelete = signal<Invoice | null>(null);
   protected readonly invoiceTotal = invoiceTotal;
   protected readonly isOverdue = isOverdue;
@@ -178,6 +189,23 @@ export class InvoiceTableComponent {
 
   protected reminderMessage(invoice: Invoice): string {
     return nextReminderMessage(this.t().invoices.createReminderConfirm, invoice, invoice.reminders.length);
+  }
+
+  /** A draft at once; an issued invoice once confirmed, as nothing brings it back. */
+  protected cancel(invoice: Invoice): void {
+    if (invoice.status === 'draft') this.store.cancel(invoice.id);
+    else this.pendingCancel.set(invoice);
+  }
+
+  protected onCancelConfirmed(invoice: Invoice): void {
+    this.pendingCancel.set(null);
+    this.store.cancel(invoice.id);
+  }
+
+  protected cancelMessage(invoice: Invoice): string {
+    return this.t().invoices.cancelConfirm
+      .replace('{number}', invoice.invoiceNumber ?? '')
+      .replace('{customer}', invoice.customerName || '—');
   }
 
   protected onDeleteConfirmed(invoice: Invoice): void {
