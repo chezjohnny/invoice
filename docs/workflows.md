@@ -272,7 +272,8 @@ At the first sign-in, the company profile is empty.
 *Settings*: while the address or the IBAN is missing, a banner says so
 (*Complete it*) and no invoice can be issued. The default VAT rate applies to
 the articles without a rate of their own; empty, the company is not
-VAT-registered. The TWINT number adds a "Pay with TWINT" block to the PDF.
+VAT-registered. The IBAN is the account's ordinary one, not
+its QR-IBAN, which needs a reference the invoices do not carry. The TWINT number adds a "Pay with TWINT" block to the PDF.
 
 *Settings* → *Identity* → *Logo*: *Choose an image* (PNG, JPEG or WebP, 2 MB at
 most) sends it at once, without the form's *Save*; *Replace* and *Remove* follow.

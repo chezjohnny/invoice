@@ -81,6 +81,10 @@ class TenantProfileUpdate(BaseModel):
             or not _iban_checksum_ok(iban)
         ):
             raise ValueError("Invalid IBAN: a Swiss or Liechtenstein IBAN is required")
+        # A QR-IBAN (bank number 30000-31999) only goes with a QR reference, which
+        # our QR-bills do not carry: banks would refuse them.
+        if iban[4:6] in ("30", "31"):
+            raise ValueError("This is a QR-IBAN: the account's ordinary IBAN is required")
         return iban
 
     @field_validator("phone", mode="after")

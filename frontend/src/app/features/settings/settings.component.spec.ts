@@ -99,6 +99,22 @@ describe('SettingsComponent', () => {
     expect(shownLogo()).toBeUndefined();
   });
 
+  it('keeps the fields being edited when the logo changes', async () => {
+    await type('settings-company-name', 'Cave du Port');
+    await pick(new File(['png'], 'logo.png', { type: 'image/png' }));
+    expect(shownLogo()).toBe(LOGO);
+    expect(byId('settings-company-name').value).toBe('Cave du Port');
+    await save();
+    expect(updates[0].companyName).toBe('Cave du Port');
+  });
+
+  it('tells a QR-IBAN from an invalid IBAN', async () => {
+    await type('settings-iban', 'CH44 3199 9123 0008 8901 2');
+    await save();
+    expect(updates).toEqual([]);
+    expect(element().querySelector('.text-error')?.textContent).toContain('QR-IBAN');
+  });
+
   it('refuses a logo of another type, or over 2 MB, before sending it', async () => {
     const notify = TestBed.inject(NotificationService);
     await pick(new File(['gif'], 'logo.gif', { type: 'image/gif' }));

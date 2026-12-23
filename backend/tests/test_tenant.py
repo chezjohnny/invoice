@@ -93,6 +93,7 @@ def test_blank_optional_fields_are_stored_as_null(client: TestClient, auth_heade
         {"iban": "CH0000000000000000000"},  # bad checksum
         {"iban": "CH930076201162385295"},  # too short
         {"iban": "FR7630006000011234567890189"},  # not CH/LI
+        {"iban": "CH4431999123000889012"},  # a QR-IBAN
         {"twint_phone": "021 123 45 67"},  # landline
         {"twint_phone": "+33 6 12 34 56 78"},  # not Swiss
         {"twint_phone": "079 123 45 6"},  # too short

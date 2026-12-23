@@ -1,4 +1,4 @@
-import { Component, inject, linkedSignal } from '@angular/core';
+import { Component, computed, inject, linkedSignal } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { FormField, FormRoot, SchemaPath, form, max, min, required, validate } from '@angular/forms/signals';
 import { I18nService } from '../../core/i18n/i18n.service';
@@ -10,7 +10,7 @@ import { FieldErrorComponent } from '../../shared/components/field-error.compone
 import { countryCode, integer, percent, requiredText, showsError } from '../../shared/form-errors';
 import { percentOf, rateOf } from '../../shared/percent';
 import { CompanyStore } from './company.store';
-import { isValidQrBillIban, normalizeIban } from './iban';
+import { isQrIban, isValidQrBillIban, normalizeIban } from './iban';
 import { LOGO_TYPES, logoProblem } from './logo';
 import { isValidPhone, isValidTwintPhone, normalizePhone } from './phone';
 
@@ -211,7 +211,9 @@ export class SettingsComponent {
     this.store.load();
   }
 
-  protected readonly model = linkedSignal<ProfileModel>(() => {
+  // Compared by content: a logo sent or removed also brings a new profile, which
+  // must not reset the fields being edited.
+  private readonly savedModel = computed<ProfileModel>(() => {
     const p = this.store.profile();
     return {
       companyName: p?.companyName ?? '',
@@ -228,14 +230,16 @@ export class SettingsComponent {
       paymentTermsDays: p?.paymentTermsDays ?? 30,
       reminderTermsDays: p?.reminderTermsDays ?? 10,
     };
-  });
+  }, { equal: (a, b) => JSON.stringify(a) === JSON.stringify(b) });
+  protected readonly model = linkedSignal(() => this.savedModel());
 
   protected readonly profileForm = form(
     this.model,
     (path) => {
       requiredText(path.companyName, () => this.t().settings.companyNameRequired);
       countryCode(path.country, () => this.t().common.invalidCountry);
-      this.optional(path.iban, normalizeIban, isValidQrBillIban, () => this.t().settings.invalidIban);
+      this.optional(path.iban, normalizeIban, isValidQrBillIban, 
+        () => isQrIban(normalizeIban(this.model().iban)) ? this.t().settings.qrIban : this.t().settings.invalidIban);
       this.optional(path.phone, normalizePhone, isValidPhone, () => this.t().settings.invalidPhone);
       this.optional(path.twintPhone, normalizePhone, isValidTwintPhone, () => this.t().settings.invalidTwint);
       percent(path.vatPercent, () => this.t().common.invalidPercent);
