@@ -34,7 +34,7 @@ logs-all: ## Follow all service logs
 
 .PHONY: backend-dev
 backend-dev: backend-migrate ## Start backend dev server (hot reload)
-	uv --directory backend run uvicorn app.main:app --reload
+	uv --directory backend run uvicorn app.main:app --reload --port 8010
 
 .PHONY: backend-migrate
 backend-migrate: ## Apply all pending DB migrations
@@ -108,7 +108,7 @@ backend-check: backend-lint backend-typecheck backend-migrations-check backend-t
 # ── Frontend ─────────────────────────────────────────────────────────────────
 
 .PHONY: frontend-dev
-frontend-dev: check-node ## Start frontend dev server (connects to backend at localhost:8000)
+frontend-dev: check-node ## Start frontend dev server (connects to backend at localhost:8010)
 	npm --prefix frontend start
 
 .PHONY: frontend-mock

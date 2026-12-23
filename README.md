@@ -81,7 +81,7 @@ make backend-fixtures          # load demo data (from the host, same file)
 ```
 
 The UI is then available at <http://localhost:4200> and the API at
-<http://localhost:8000> (docs at `/docs`).
+<http://localhost:8010> (docs at `/docs`).
 
 **Demo login:** `admin@cave.ch` / `secret123` (tenant *Cave du Lac*).
 
@@ -130,7 +130,7 @@ Settings are read from environment variables (via `pydantic-settings`) with the
 | `INVOICE_DATA_DIR` | `./data` | docker compose only: host directory mounted on `/data` |
 
 `API_URL` (no prefix) tells the frontend dev server where to proxy `/api`;
-`docker-compose.dev.yml` sets it, `http://localhost:8000` otherwise.
+`docker-compose.dev.yml` sets it, `http://localhost:8010` otherwise.
 
 ## Common commands
 
@@ -147,7 +147,7 @@ Run `make help` for the full list.
 | `make backend-fixtures [ARGS=--reset]` | Load demo fixtures |
 | `make backend-create-tenant NAME=… SUBDOMAIN=… EMAIL=…` | Create a tenant and its admin |
 | `make backend-set-password EMAIL=… [ARGS=--sign-out]` | Change a user's password, optionally ending every open session |
-| `make frontend-dev` | Frontend dev server against the backend on `localhost:8000` |
+| `make frontend-dev` | Frontend dev server against the backend on `localhost:8010` |
 | `make frontend-lint` | ESLint, templates and accessibility included |
 | `make backend-fmt` | Format the backend and apply safe lint fixes |
 | `make backend-check` | Lint, format, typecheck, `alembic check`, tests, `pip-audit` |

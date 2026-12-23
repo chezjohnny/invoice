@@ -37,7 +37,7 @@ invoice/
 | `make backend-migration MSG="..."` | Generate new migration |
 | `make backend-check` | Lint + format check + typecheck (app and tests) + `alembic check` + tests + `pip-audit` (known vulnerabilities, needs network) |
 | `make backend-fmt` | Format the backend and apply safe lint fixes |
-| `make frontend-dev` | Frontend with real backend (localhost:8000) |
+| `make frontend-dev` | Frontend with real backend (localhost:8010) |
 | `make frontend-mock` | Frontend with mock services (no backend needed; any credentials sign in) |
 | `make frontend-test` | Frontend tests (`ng test`: Vitest on AOT-compiled code, so components with signal inputs are testable) |
 | `make dev` | Start backend + frontend locally (no Docker) |
